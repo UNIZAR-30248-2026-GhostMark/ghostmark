@@ -1,25 +1,25 @@
 <!-- Instantánea congelada: no se edita. -->
-> **Instantánea S4 · Pila del sprint**, tal como quedó en la planificación del 28 de noviembre de 2026: objetivo, capacidad, PBI elegidas con sus puntos de historia y sus tareas estimadas en horas-persona, comprobadas contra los issues #366-#386 y #389-#397 de GitHub, los defectos de la app #353-#357 y #359-#361 y la mejora #387. La pila del producto de la que se partió está en [`S4-antes-de-planificar.md`](S4-antes-de-planificar.md), con los criterios de cada PBI.
+> **Instantánea S4 · Pila del sprint**, tal como quedó en la planificación del 28 de noviembre de 2026: objetivo, capacidad, PBI elegidas con sus puntos de historia y sus tareas estimadas en horas-persona, comprobadas contra los issues #366-#386 y #389-#408 de GitHub, los defectos de la app #353-#357 y #359-#361 y la mejora #387. La pila del producto de la que se partió está en [`S4-antes-de-planificar.md`](S4-antes-de-planificar.md), con los criterios de cada PBI.
 
 # Pila del sprint 4
 
 ## Objetivo del sprint
 
-**La partida se completa de principio a fin: cualquiera puede abandonarla o reportar, el máster expulsa, al cerrar cada jugador recibe su Wrapped para compartir y los datos de la partida se borran; además, se puede entrar tarde e importar el horario.** Con la 13a y la 13b, también llegan los avisos al móvil y las disputas se ven en Inicio.
+**La partida se completa de principio a fin: cualquiera puede abandonarla o reportar, el máster expulsa, al cerrar cada jugador recibe su Wrapped para compartir y los datos de la partida se borran; además, se puede entrar tarde e importar el horario.** Con la 13a y la 13b, también llegan los avisos al móvil y las disputas se ven en Inicio, y con la 15 y la 18, los amigos y el acceso con Google.
 
-Lo decidió el Dueño del Producto, Imad Habib Jali, el 2026-11-28. Al acabar el sprint 3 se jugaba una partida entera con horarios, zonas y disputas, pero nadie podía salir de ella y al cerrarla no quedaba nada para el jugador. Con la 12a, la 12b y la 14 el lanzamiento 1 tiene todo lo que nombra el Plan de Producto (abandonos, reportes y Wrapped); la 16 y la 17 completan la carga hasta la velocidad del sprint 3. Al ver que Alejo, Sergio y Diego aún tenían horas antes del tope de la hoja de costes, se añadieron al final los avisos al móvil, partidos en 13a y 13b, con tareas solo para ellos tres.
+Lo decidió el Dueño del Producto, Imad Habib Jali, el 2026-11-28. Al acabar el sprint 3 se jugaba una partida entera con horarios, zonas y disputas, pero nadie podía salir de ella y al cerrarla no quedaba nada para el jugador. Con la 12a, la 12b y la 14 el lanzamiento 1 tiene todo lo que nombra el Plan de Producto (abandonos, reportes y Wrapped); la 16 y la 17 completan la carga hasta la velocidad del sprint 3. Al ver que Alejo, Sergio y Diego aún tenían horas antes del tope de la hoja de costes, se añadieron al final los avisos al móvil, partidos en 13a y 13b, y después la 15 y la 18, con tareas solo para ellos tres: el informe final y la presentación se estiman en unas 20 h. Así entra todo lo que queda del lanzamiento 1.
 
 ## Capacidad del equipo
 
-El sprint 4 acaba con la presentación final del 10 de diciembre: el trabajo va del 30 de noviembre al 8 de diciembre. La velocidad del sprint 3 fue de 29 puntos de historia en unos siete días laborables; se planifican 29 puntos y, al final de la prioridad, 11 más (13a y 13b) que se pueden hacer con las horas libres de Alejo, Sergio y Diego: 40 puntos. Las tareas se estiman de forma optimista y las de menos de 1 h cuentan 0 h. El equipo trabaja las horas que haga falta para lo planificado: la capacidad es la suma de las tareas y los defectos, y cada persona confirma las suyas. Las actividades Scrum y la gestión van aparte, en el 27 % que la hoja de costes suma sobre el desarrollo.
+El sprint 4 acaba con la presentación final del 10 de diciembre: el trabajo va del 30 de noviembre al 8 de diciembre. La velocidad del sprint 3 fue de 29 puntos de historia en unos siete días laborables; se planifican 29 puntos y, al final de la prioridad, 24 más (13a, 13b, 15 y 18) que se pueden hacer con las horas libres de Alejo, Sergio y Diego: 53 puntos. Las tareas se estiman de forma optimista y las de menos de 1 h cuentan 0 h. El equipo trabaja las horas que haga falta para lo planificado: la capacidad es la suma de las tareas y los defectos, y cada persona confirma las suyas. Las actividades Scrum y la gestión van aparte, en el 27 % que la hoja de costes suma sobre el desarrollo.
 
 | Persona | Desarrollo (h) | Scrum y gestión, 27 % (h) | Total del sprint (h) |
 |--|--|--|--|
 | Imad Habib Jali | 10,5 | 2,8 | 13,3 |
-| Alejo Beamonte Andreu | 18,5 | 5 | 23,5 |
-| Sergio Saura Oliva | 17,5 | 4,7 | 22,2 |
-| Diego Simón Íñiguez | 19,5 | 5,3 | 24,8 |
-| **Total** | **66** | **17,8** | **83,8** |
+| Alejo Beamonte Andreu | 24,5 | 6,6 | 31,1 |
+| Sergio Saura Oliva | 29,5 | 8 | 37,5 |
+| Diego Simón Íñiguez | 26,5 | 7,2 | 33,7 |
+| **Total** | **91** | **24,6** | **115,6** |
 
 ## PBI y tareas
 
@@ -112,18 +112,43 @@ Por cada PBI elegida (en orden de prioridad): se le asigna el milestone `S4`, se
 | 13b.4 | Manual y comprobación en producción de la 13b | #397 | documentación | 0 |
 | | | | **Total PBI 13b** | **4** |
 
+### PBI 15 · Amigos e invitaciones directas (#15)
+
+| N.º | Tarea | Issue | Tipo | Estimación (h) |
+|--|--|--|--|--|
+| 15.1 | Diseño de amigos e invitaciones | #398 | diseño | 1,5 |
+| 15.2 | Servidor: amigos e invitaciones | #399 | implementación | 4 |
+| 15.3 | App: lista de amigos e invitar a una partida | #400 | implementación | 4 |
+| 15.4 | App: bandeja de invitaciones y aceptar | #401 | implementación | 3 |
+| 15.5 | Tests de aceptación de la 15 | #402 | pruebas | 2 |
+| 15.6 | Manual y comprobación en producción de la 15 | #403 | documentación | 1 |
+| | | | **Total PBI 15** | **15,5** |
+
+### PBI 18 · Acceso con Google (#32)
+
+| N.º | Tarea | Issue | Tipo | Estimación (h) |
+|--|--|--|--|--|
+| 18.1 | Diseño del acceso con Google y cliente de Google en EAS | #404 | diseño | 1,5 |
+| 18.2 | Servidor: cuenta con Google | #405 | implementación | 3 |
+| 18.3 | App: «Continuar con Google» | #406 | implementación | 3 |
+| 18.4 | Tests de aceptación de la 18 | #407 | pruebas | 1,5 |
+| 18.5 | Manual y comprobación en producción de la 18 | #408 | documentación | 0,5 |
+| | | | **Total PBI 18** | **9,5** |
+
 ### Capacidad restante
 
 | Parte | Puntos | Horas estimadas | Capacidad restante (h) |
 |--|--|--|--|
-| Inicio (66 h) | — | — | 66 |
-| Defectos y mejoras | — | 1,5 | 64,5 |
-| 12a (#12) | 8 | 13,5 | 51 |
-| 12b (#364) | 5 | 7,5 | 43,5 |
-| 14 (#14) | 8 | 13,5 | 30 |
-| 16 (#16) | 5 | 8 | 22 |
-| 17 (#17) | 3 | 4 | 18 |
-| 13a (#13) | 8 | 14 | 4 |
-| 13b (#388) | 3 | 4 | 0 |
+| Inicio (91 h) | — | — | 91 |
+| Defectos y mejoras | — | 1,5 | 89,5 |
+| 12a (#12) | 8 | 13,5 | 76 |
+| 12b (#364) | 5 | 7,5 | 68,5 |
+| 14 (#14) | 8 | 13,5 | 55 |
+| 16 (#16) | 5 | 8 | 47 |
+| 17 (#17) | 3 | 4 | 43 |
+| 13a (#13) | 8 | 14 | 29 |
+| 13b (#388) | 3 | 4 | 25 |
+| 15 (#15) | 8 | 15,5 | 9,5 |
+| 18 (#32) | 5 | 9,5 | 0 |
 
-Pila del sprint: 7 PBI y 40 puntos de historia, 30 tareas, 8 defectos y una mejora, 66 h. Si el sprint se retrasa, sale primero la 13b, después la 13a, la 17, la 16 y la 12b.
+Pila del sprint: 9 PBI y 53 puntos de historia, 41 tareas, 8 defectos y una mejora, 91 h. Si el sprint se retrasa, sale primero la 18, después la 15, la 13b, la 13a, la 17, la 16 y la 12b.
