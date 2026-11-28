@@ -11,15 +11,15 @@ Lo decidió el Dueño del Producto, Imad Habib Jali, el 2026-11-28. Al acabar el
 
 ## Capacidad del equipo
 
-El sprint 4 acaba con la presentación final del 10 de diciembre: el trabajo va del 30 de noviembre al 8 de diciembre. La velocidad del sprint 3 fue de 29 puntos de historia en unos siete días laborables; se planifican 29 puntos y, al final de la prioridad, 19 más (13a, 13b y 15) que se pueden hacer con las horas libres de Alejo, Sergio y Diego: 48 puntos. Las tareas se estiman de forma optimista y las de menos de 1 h cuentan 0 h. El equipo trabaja las horas que haga falta para lo planificado: la capacidad es la suma de las tareas y los defectos, y cada persona confirma las suyas. Las actividades Scrum y la gestión van aparte, en el 27 % que la hoja de costes suma sobre el desarrollo.
+El sprint 4 acaba con la presentación final del 10 de diciembre: el trabajo va del 30 de noviembre al 8 de diciembre. La velocidad del sprint 3 fue de 29 puntos de historia en unos siete días laborables; se planifican 29 puntos y, al final de la prioridad, 19 más (13a, 13b y 15) que se pueden hacer con las horas libres de Alejo, Sergio y Diego: 48 puntos. Las tareas se estiman de forma optimista y las de menos de 1 h cuentan 0 h. Cada persona declara las horas que puede dedicar del 30 de noviembre al 8 de diciembre y la capacidad es su suma; la tabla lleva las horas del reparto. Las actividades Scrum y la gestión van aparte, en el 27 % que la hoja de costes suma sobre el desarrollo.
 
 | Persona | Desarrollo (h) | Scrum y gestión, 27 % (h) | Total del sprint (h) |
 |--|--|--|--|
 | Imad Habib Jali | 10,5 | 2,8 | 13,3 |
-| Alejo Beamonte Andreu | 21,5 | 5,8 | 27,3 |
-| Sergio Saura Oliva | 24,5 | 6,6 | 31,1 |
-| Diego Simón Íñiguez | 25 | 6,8 | 31,8 |
-| **Total** | **81,5** | **22** | **103,5** |
+| Alejo Beamonte Andreu | 22,5 | 6,1 | 28,6 |
+| Sergio Saura Oliva | 25,5 | 6,9 | 32,4 |
+| Diego Simón Íñiguez | 26 | 7 | 33 |
+| **Total** | **84,5** | **22,8** | **107,3** |
 
 ## PBI y tareas
 
@@ -29,16 +29,16 @@ Por cada PBI elegida (en orden de prioridad): se le asigna el milestone `S4`, se
 
 | Issue | Qué | Estimación (h) |
 |--|--|--|
-| #353 | El APK usa el icono por defecto de Android | 0 |
+| #353 | El APK usa el icono por defecto de Android (entra en el APK 0.5.0) | 0,5 |
 | #354 | Icono lejos del texto en «Borrar mi cuenta» y «Copiar enlace» | 0 |
 | #355 | Inicio ordena las partidas de la más antigua a la más nueva | 0 |
 | #356 | «Zonas seguras» y «Ver disputas» salen después del resto en Partida | 0 |
 | #357 | Contador «Misiones IA» que siempre marca 0 | 0 |
 | #359 | «Mi código» deja fuera las tres últimas cifras | 0,5 |
 | #360 | Título «MIS» en lugar de «MIS DISPUTAS» | 0 |
-| #361 | Mapa de zonas a pantalla completa sin la tarjeta del aviso | 0 |
-| #387 | Medir la cobertura de tests de la app en `ci-mobile` | 1 |
-| | **Total** | **1,5** |
+| #361 | Mapa de zonas a pantalla completa sin la tarjeta del aviso (y su captura del manual) | 0,5 |
+| #387 | Medir la cobertura de tests de la app en `ci-mobile` y, si baja del 75 %, subirla (1 h de reserva) | 2 |
+| | **Total** | **3,5** |
 
 ### PBI 12a · Abandonar y expulsar (#12)
 
@@ -95,12 +95,12 @@ Por cada PBI elegida (en orden de prioridad): se le asigna el milestone `S4`, se
 
 | N.º | Tarea | Issue | Tipo | Estimación (h) |
 |--|--|--|--|--|
-| 13a.1 | Diseño de los avisos al móvil y Firebase para el APK | #389 | diseño | 2 |
+| 13a.1 | Diseño de los avisos y APK 0.5.0 con los módulos nativos (martes 1) | #389 | diseño | 3 |
 | 13a.2 | Servidor: envío de los avisos | #390 | implementación | 5 |
 | 13a.3 | App: permiso, registro del móvil y avisos | #391 | implementación | 4 |
 | 13a.4 | Tests de aceptación de la 13a | #392 | pruebas | 2 |
 | 13a.5 | Manual y comprobación en producción de la 13a | #393 | documentación | 1 |
-| | | | **Total PBI 13a** | **14** |
+| | | | **Total PBI 13a** | **15** |
 
 ### PBI 13b · Disputas marcadas en Inicio (#388)
 
@@ -128,15 +128,15 @@ Por cada PBI elegida (en orden de prioridad): se le asigna el milestone `S4`, se
 
 | Parte | Puntos | Horas estimadas | Capacidad restante (h) |
 |--|--|--|--|
-| Inicio (81,5 h) | — | — | 81,5 |
-| Defectos y mejoras | — | 1,5 | 80 |
-| 12a (#12) | 8 | 13,5 | 66,5 |
-| 12b (#364) | 5 | 7,5 | 59 |
-| 14 (#14) | 8 | 13,5 | 45,5 |
-| 16 (#16) | 5 | 8 | 37,5 |
-| 17 (#17) | 3 | 4 | 33,5 |
-| 13a (#13) | 8 | 14 | 19,5 |
+| Inicio (84,5 h) | — | — | 84,5 |
+| Defectos y mejoras | — | 3,5 | 81 |
+| 12a (#12) | 8 | 13,5 | 67,5 |
+| 12b (#364) | 5 | 7,5 | 60 |
+| 14 (#14) | 8 | 13,5 | 46,5 |
+| 16 (#16) | 5 | 8 | 38,5 |
+| 17 (#17) | 3 | 4 | 34,5 |
+| 13a (#13) | 8 | 15 | 19,5 |
 | 13b (#388) | 3 | 4 | 15,5 |
-| 15 (#15) | 8 | 15,5 | 0 |
+| 15 (#15), si hay capacidad | 8 | 15,5 | 0 |
 
-Pila del sprint: 8 PBI y 48 puntos de historia, 36 tareas, 8 defectos y una mejora, 81,5 h. Si el sprint se retrasa, sale primero la 15, después la 13b, la 13a, la 17, la 16 y la 12b.
+Pila del sprint: 8 PBI y 48 puntos de historia, 36 tareas, 8 defectos y una mejora, 84,5 h. El compromiso es de 40 puntos (todas menos la 15, 69 h); la 15 entra si hay capacidad y se confirma o se saca el viernes 4, mirando el burndown. Si después el sprint se retrasa, sale primero la 13b, después la 13a, la 17, la 16 y la 12b.
