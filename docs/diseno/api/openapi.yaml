@@ -49,6 +49,11 @@ tags:
   - name: reportes
     description: |
       Reportar una misión o a un jugador (PBI 12b, #364). Todos los reportes le llegan al máster en «Tareas de máster».
+  - name: wrapped
+    description: |
+      Ghostmark Wrapped de cada jugador al cerrar la partida (PBI 14, #14). Al cerrar se borra todo lo individual y
+      secreto de la partida (eventos, objetivos, misiones, códigos, disputas y zonas); queda el resultado, el Wrapped y
+      las cifras agregadas. Por eso el feed y la lista de inscritos de una partida cerrada responden `PARTIDA_NO_EN_JUEGO`.
 security:
   - bearerAuth: []
 paths:
@@ -356,6 +361,11 @@ paths:
                 items: { $ref: '#/components/schemas/Inscrito' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: 'La partida está cerrada (`PARTIDA_NO_EN_JUEGO`): al cerrar se borra el estado de los jugadores (PBI 14)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
   /api/v1/partidas/{partidaId}/yo/horario:
     parameters:
       - $ref: '#/components/parameters/PartidaId'
@@ -697,7 +707,8 @@ paths:
       summary: Feed de la partida
       description: |
         Las eliminaciones, las anulaciones, los abandonos y las expulsiones, de la más reciente a la más antigua, sin
-        decir quién eliminó a quién ni por qué se fue nadie. Las disputas no salen en el feed.
+        decir quién eliminó a quién ni por qué se fue nadie. Las disputas no salen en el feed. Con la partida
+        cerrada ya no hay feed: se borra al cerrar (PBI 14).
         Lo ven el máster, juegue o no, y todos los jugadores, vivos o eliminados; no quien ha abandonado o ha sido expulsado.
       responses:
         '200':
@@ -710,7 +721,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: La partida no está en juego ni cerrada (`PARTIDA_NO_EN_JUEGO`), o quien llama ha abandonado o ha sido expulsado (`JUGADOR_FUERA`)
+          description: La partida no está en juego (`PARTIDA_NO_EN_JUEGO`; también cerrada, porque al cerrar se borra el feed), o quien llama ha abandonado o ha sido expulsado (`JUGADOR_FUERA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -972,6 +983,30 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '403': { $ref: '#/components/responses/NoEsMaster' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
+  /api/v1/partidas/{partidaId}/wrapped:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    get:
+      tags: [wrapped]
+      operationId: obtenerWrapped
+      summary: Mi Wrapped de una partida cerrada
+      description: |
+        Con la partida cerrada. Lo pide cualquier jugador de la partida, también si abandonó o fue expulsado, y el
+        máster; el máster que no juega lo recibe sin `misCifras`. Una historia sin datos viene nula y la app la salta.
+        La tarjeta para compartir se hace con `nombre` y `podio`: solo alias, sin objetivos, misiones ni códigos.
+      responses:
+        '200':
+          description: El Wrapped
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Wrapped' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: La partida aún no está cerrada (`PARTIDA_NO_CERRADA`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1223,6 +1258,63 @@ components:
         texto: { type: string }
         creadoEn: { type: string, format: date-time }
         visto: { type: boolean, description: El máster ya había abierto la lista con este reporte }
+    Wrapped:
+      type: object
+      required: [nombre, inicioEn, cerradaEn, resultado, masRapida, misionMasDificil, datoCurioso, podio, numJugadores, misCifras]
+      properties:
+        nombre: { type: string, description: Nombre de la partida }
+        inicioEn: { type: string, format: date-time, description: Arranque de la partida }
+        cerradaEn: { type: string, format: date-time }
+        resultado: { $ref: '#/components/schemas/ResultadoPartida' }
+        masRapida:
+          type: [object, 'null']
+          description: 'La eliminación con menos tiempo entre recibir al objetivo y eliminarlo (`i-w2`); nula sin eliminaciones'
+          required: [aliasCazador, aliasVictima, segundos]
+          properties:
+            aliasCazador: { type: [string, 'null'], description: Nulo si borró su cuenta («cuenta eliminada») }
+            aliasVictima: { type: [string, 'null'], description: Nulo si borró su cuenta («cuenta eliminada») }
+            segundos: { type: integer, minimum: 0 }
+        misionMasDificil:
+          type: [object, 'null']
+          description: 'La misión repartida más veces sin que nadie la cumpliera (`i-w3`); nula si se cumplieron todas'
+          required: [texto, veces]
+          properties:
+            texto: { type: string }
+            veces: { type: integer, minimum: 1 }
+        datoCurioso:
+          type: [object, 'null']
+          description: 'La franja de 2 horas (hora de España) con más eliminaciones (`i-w4`); nulo con menos de 2 eliminaciones'
+          required: [desde, hasta, porcentaje]
+          properties:
+            desde: { type: string, example: '13:00' }
+            hasta: { type: string, example: '15:00' }
+            porcentaje: { type: integer, minimum: 1, maximum: 100 }
+        podio:
+          type: array
+          maxItems: 3
+          description: 'Los tres primeros de la clasificación, para la tarjeta (`i-w6`). Empates con el mismo puesto'
+          items: { $ref: '#/components/schemas/PuestoWrapped' }
+        numJugadores: { type: integer, minimum: 1, description: 'Jugadores de la partida («2.º puesto de 7»)' }
+        misCifras:
+          type: [object, 'null']
+          description: 'Las de quien llama (`i-w5`); nulas si es el máster y no juega'
+          required: [puesto, eliminaciones, estadoFinal, segundosVivo, misiones]
+          properties:
+            puesto: { type: integer, minimum: 1 }
+            eliminaciones: { type: integer, minimum: 0 }
+            estadoFinal: { $ref: '#/components/schemas/EstadoJugador' }
+            segundosVivo: { type: integer, minimum: 0, description: 'Del arranque a su eliminación, su salida o el cierre' }
+            misiones:
+              type: array
+              items: { type: string }
+              description: 'Textos de las misiones que tuvo, en orden. Solo para él; nunca van en la imagen compartida'
+    PuestoWrapped:
+      type: object
+      required: [puesto, alias, eliminaciones]
+      properties:
+        puesto: { type: integer, minimum: 1 }
+        alias: { type: [string, 'null'], description: Nulo si borró su cuenta («cuenta eliminada») }
+        eliminaciones: { type: integer, minimum: 0 }
     EntradaFeed:
       type: object
       required: [tipo, alias, ocurridoEn]
@@ -1431,7 +1523,7 @@ components:
         detail: { type: string }
         codigo:
           type: string
-          enum: [DATOS_NO_VALIDOS, ALIAS_OCUPADO, EMAIL_OCUPADO, CREDENCIALES_INCORRECTAS, NO_AUTENTICADO, TOKEN_NO_VALIDO, NO_ENCONTRADA, NO_ES_MASTER, PARTIDA_NO_EDITABLE, NORMAS_NO_ACEPTADAS, YA_INSCRITO, ES_MASTER, PARTIDA_NO_ABIERTA, POCOS_JUGADORES, PARTIDA_NO_EN_JUEGO, JUGADOR_ELIMINADO, CODIGO_INCORRECTO, CODIGO_CADUCADO, INTENTOS_BLOQUEADOS, HORARIO_LECTIVO, MISIONES_DE_BIBLIOTECA, LIMITE_TANDAS, MISION_YA_REVISADA, IA_NO_DISPONIBLE, DISPUTA_ABIERTA, DISPUTAS_PENDIENTES, ELIMINACION_NO_DISPUTABLE, PLAZO_DISPUTA_VENCIDO, DISPUTA_YA_ABIERTA, DISPUTA_NO_ABIERTA, YA_RESPONDIDA, NO_PUEDE_RESPONDER, NO_ES_ARBITRO, JUGADOR_FUERA, ULTIMO_VIVO, SIN_MISION]
+          enum: [DATOS_NO_VALIDOS, ALIAS_OCUPADO, EMAIL_OCUPADO, CREDENCIALES_INCORRECTAS, NO_AUTENTICADO, TOKEN_NO_VALIDO, NO_ENCONTRADA, NO_ES_MASTER, PARTIDA_NO_EDITABLE, NORMAS_NO_ACEPTADAS, YA_INSCRITO, ES_MASTER, PARTIDA_NO_ABIERTA, POCOS_JUGADORES, PARTIDA_NO_EN_JUEGO, JUGADOR_ELIMINADO, CODIGO_INCORRECTO, CODIGO_CADUCADO, INTENTOS_BLOQUEADOS, HORARIO_LECTIVO, MISIONES_DE_BIBLIOTECA, LIMITE_TANDAS, MISION_YA_REVISADA, IA_NO_DISPONIBLE, DISPUTA_ABIERTA, DISPUTAS_PENDIENTES, ELIMINACION_NO_DISPUTABLE, PLAZO_DISPUTA_VENCIDO, DISPUTA_YA_ABIERTA, DISPUTA_NO_ABIERTA, YA_RESPONDIDA, NO_PUEDE_RESPONDER, NO_ES_ARBITRO, JUGADOR_FUERA, ULTIMO_VIVO, SIN_MISION, PARTIDA_NO_CERRADA]
         intentosRestantes: { type: integer, minimum: 1, maximum: 2, description: 'Solo en `CODIGO_INCORRECTO` y `CODIGO_CADUCADO`; nunca vale 0, porque el tercer fallo responde `INTENTOS_BLOQUEADOS`' }
         bloqueadoHasta: { type: string, format: date-time, description: Solo en `INTENTOS_BLOQUEADOS` }
         motivo: { type: string, enum: [CAZADOR, OBJETIVO], description: Solo en `HORARIO_LECTIVO` }
