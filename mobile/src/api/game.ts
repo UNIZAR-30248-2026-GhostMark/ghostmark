@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { AiMission, AiMissionStatus, Dispute, DisputeType, Game, GameConfiguration, GameSummary, MissionBatch, MissionType, PublicGame, Report, ReportType, SafeZone } from "../types/game";
+import type { AiMission, AiMissionStatus, Dispute, DisputeType, Game, GameConfiguration, GameSummary, MissionBatch, MissionType, PublicGame, Report, ReportType, SafeZone, Wrapped } from "../types/game";
 import type { ZoneResult } from "../utils/zoneCheck";
 
 export type GameInvitation = {
@@ -59,6 +59,10 @@ export function getMyGames() {
 /** Invitaciones todavía válidas: el servidor excluye partidas que ya no admiten inscripción. */
 export function getMyInvitations() {
   return request<GameInvitation[]>("/api/v1/cuentas/yo/invitaciones");
+}
+
+export function getWrapped(gameId: string) {
+  return request<Wrapped>(`/api/v1/partidas/${encodeURIComponent(gameId)}/wrapped`);
 }
 
 export function startGame(gameId: string) {

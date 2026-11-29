@@ -84,6 +84,19 @@ export type Dispute = {
 };
 export type GameDraft = Pick<GameConfiguration, "nombre" | "inicioEn" | "finEn">;
 
+export type Wrapped = {
+  nombre: string;
+  inicioEn: string;
+  cerradaEn: string;
+  resultado: GameResult;
+  masRapida: { aliasCazador: string | null; aliasVictima: string | null; segundos: number } | null;
+  misionMasDificil: { texto: string; veces: number } | null;
+  datoCurioso: { desde: string; hasta: string; porcentaje: number } | null;
+  podio: { puesto: number; alias: string | null; eliminaciones: number }[];
+  numJugadores: number;
+  misCifras: { puesto: number; eliminaciones: number; estadoFinal: "VIVO" | "ELIMINADO" | "ABANDONADO" | "EXPULSADO"; segundosVivo: number; misiones: string[] } | null;
+};
+
 /** Coordenadas del dibujo del máster; nunca representan la ubicación de un jugador. */
 export type ZonePoint = { lat: number; lon: number };
 
