@@ -29,11 +29,13 @@ const native = {
 };
 const common = {
   'react-native': native,
+  'expo-file-system': { File: { pickFileAsync: async () => ({ canceled: true, result: null }) } },
   '@expo/vector-icons': { Ionicons: 'Ionicons' },
   '../components/Screen': { Screen: 'Screen' },
   '../components/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
   '../theme/colors': { colors: {} },
   '../theme/typography': { typography: {} },
+  '../utils/icsSchedule': { IcsScheduleError: class IcsScheduleError extends Error {}, importIcsSchedule: () => ({ franjas: [] }) },
   '../api/client': client,
   '@react-navigation/native': { useIsFocused: () => focus.value },
 };
