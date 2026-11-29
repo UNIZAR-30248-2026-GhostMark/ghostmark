@@ -41,6 +41,14 @@ tags:
       Abrir, responder y arbitrar una disputa (PBI 11a, #11) y anular una eliminación (PBI 11b, #273).
       La víctima disputa su eliminación en los 10 minutos siguientes; el cazador abre una disputa por negativa
       a enseñar el código, hasta el cierre. Las disputas solo las ven los implicados y el árbitro.
+  - name: abandonos
+    description: |
+      Abandonar la partida y expulsar a un jugador (PBI 12a, #12), con la partida en juego. Quien abandona o es
+      expulsado solo ve la partida en sus listas (`miEstado`) y puede reportar: la carta, el código, eliminar, el
+      feed y las disputas le responden 409 `JUGADOR_FUERA`.
+  - name: reportes
+    description: |
+      Reportar una misión o a un jugador (PBI 12b, #364). Todos los reportes le llegan al máster en «Tareas de máster».
 security:
   - bearerAuth: []
 paths:
@@ -566,7 +574,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: La partida no está en juego, porque aún no ha arrancado o ya se ha cerrado (`PARTIDA_NO_EN_JUEGO`)
+          description: La partida no está en juego, porque aún no ha arrancado o ya se ha cerrado (`PARTIDA_NO_EN_JUEGO`), o quien llama ha abandonado o ha sido expulsado (`JUGADOR_FUERA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -619,7 +627,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: La partida no está en juego (`PARTIDA_NO_EN_JUEGO`) o el jugador está eliminado (`JUGADOR_ELIMINADO`)
+          description: La partida no está en juego (`PARTIDA_NO_EN_JUEGO`), el jugador está eliminado (`JUGADOR_ELIMINADO`) o ha abandonado o ha sido expulsado (`JUGADOR_FUERA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -660,7 +668,8 @@ paths:
             sobre una eliminación suya (`DISPUTA_ABIERTA`). Un rechazo por horario o por disputa no compara el
             código ni gasta intentos. Desde la fecha de fin no se puede eliminar (`PARTIDA_NO_EN_JUEGO`), aunque
             la partida espere a sus disputas para cerrarse; tampoco el único vivo, que ya no tiene objetivo
-            mientras corren los 10 minutos para disputar (`PARTIDA_NO_EN_JUEGO`).
+            mientras corren los 10 minutos para disputar (`PARTIDA_NO_EN_JUEGO`). Quien ha abandonado o ha sido
+            expulsado recibe `JUGADOR_FUERA`.
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -684,9 +693,9 @@ paths:
       operationId: obtenerFeed
       summary: Feed de la partida
       description: |
-        Las eliminaciones y las anulaciones, de la más reciente a la más antigua, sin decir quién eliminó a quién.
-        Las disputas no salen en el feed.
-        Lo ven el máster, juegue o no, y todos los jugadores, vivos o eliminados.
+        Las eliminaciones, las anulaciones, los abandonos y las expulsiones, de la más reciente a la más antigua, sin
+        decir quién eliminó a quién ni por qué se fue nadie. Las disputas no salen en el feed.
+        Lo ven el máster, juegue o no, y todos los jugadores, vivos o eliminados; no quien ha abandonado o ha sido expulsado.
       responses:
         '200':
           description: Entradas del feed
@@ -698,7 +707,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: La partida no está en juego ni cerrada (`PARTIDA_NO_EN_JUEGO`)
+          description: La partida no está en juego ni cerrada (`PARTIDA_NO_EN_JUEGO`), o quien llama ha abandonado o ha sido expulsado (`JUGADOR_FUERA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -841,6 +850,125 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/partidas/{partidaId}/abandono:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    post:
+      tags: [abandonos]
+      operationId: abandonar
+      summary: Abandonar la partida
+      description: |
+        Sin dar explicaciones, con la partida en juego y antes de la fecha de fin. Puede abandonar un jugador vivo
+        o eliminado, también el máster si juega (sigue siendo máster). Si estaba vivo, su cazador hereda su objetivo
+        y su misión sin sumar eliminación. Si tenía una disputa abierta sobre una eliminación, la pierde; una
+        disputa por negativa queda sin objeto. Sale en el feed como `ABANDONO`.
+      responses:
+        '204': { description: Ha abandonado }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: |
+            La partida no está en juego o ya ha pasado la fecha de fin (`PARTIDA_NO_EN_JUEGO`), quien llama ya ha
+            abandonado o ha sido expulsado (`JUGADOR_FUERA`) o es el único vivo y la partida se cierra sola en
+            cuanto vence el plazo de disputa (`ULTIMO_VIVO`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/partidas/{partidaId}/expulsiones:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    post:
+      tags: [abandonos]
+      operationId: expulsar
+      summary: Expulsar a un jugador (máster)
+      description: |
+        Solo el máster, juegue o no, sin motivo, con la partida en juego y antes de la fecha de fin. El expulsado
+        queda `EXPULSADO` a la vista de todos y no se puede deshacer. Si estaba vivo, su cazador hereda igual que en
+        un abandono; sus eliminaciones anteriores siguen contando. Si tenía una disputa abierta sobre una
+        eliminación, la pierde; una disputa por negativa queda sin objeto. Sale en el feed como `EXPULSION`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevaExpulsion' }
+      responses:
+        '204': { description: Jugador expulsado }
+        '400': { $ref: '#/components/responses/DatosNoValidos' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoEsMaster' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: |
+            La partida no está en juego o ya ha pasado la fecha de fin (`PARTIDA_NO_EN_JUEGO`), el jugador ya ha
+            abandonado o ha sido expulsado (`JUGADOR_FUERA`), es la inscripción del propio máster (`ES_MASTER`) o
+            es el único vivo (`ULTIMO_VIVO`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/partidas/{partidaId}/reportes:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    get:
+      tags: [reportes]
+      operationId: listarReportes
+      summary: Los reportes de la partida (máster)
+      description: |
+        Solo el máster, juegue o no. Todos los reportes de la partida, del más nuevo al más antiguo. No los marca
+        como vistos: eso lo hace `marcarReportesVistos`.
+      responses:
+        '200':
+          description: Reportes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Reporte' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoEsMaster' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+    post:
+      tags: [reportes]
+      operationId: reportar
+      summary: Reportar mi misión o a un jugador
+      description: |
+        Cualquier jugador de la partida en juego, vivo, eliminado, abandonado o expulsado, también el máster si
+        juega; el máster que no juega recibe 404. `MISION` reporta la misión que tiene ahora quien llama, que no
+        cambia. `JUGADOR` reporta a otro jugador de la partida, nunca al máster. Le llega al máster.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevoReporte' }
+      responses:
+        '201':
+          description: Reporte enviado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reporte' }
+        '400': { $ref: '#/components/responses/DatosNoValidos' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: |
+            La partida no está en juego (`PARTIDA_NO_EN_JUEGO`), quien llama no tiene misión que reportar porque está
+            eliminado, fuera de la partida o es el único vivo (`SIN_MISION`) o el jugador reportado es el máster
+            (`ES_MASTER`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/partidas/{partidaId}/reportes/vistos:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    post:
+      tags: [reportes]
+      operationId: marcarReportesVistos
+      summary: Marcar como vistos los reportes (máster)
+      description: Solo el máster. La app lo llama al abrir la lista; `reportesSinVer` vuelve a 0.
+      responses:
+        '204': { description: Reportes marcados como vistos }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoEsMaster' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
 components:
   securitySchemes:
     bearerAuth:
@@ -1054,14 +1182,50 @@ components:
           enum: [DENTRO, FUERA, NO_CONCLUYENTE, null]
           description: Solo para el árbitro y en `ELIMINACION`; nulo para los implicados y en `NEGATIVA`
         razon: { type: [string, 'null'], enum: [CAZADOR, VICTIMA, null], description: Nula mientras no está resuelta }
-        resueltaPor: { type: [string, 'null'], enum: [MASTER, SORTEADO, ZONA, null], description: '`ZONA`: anulada sola por un resultado `DENTRO`' }
+        resueltaPor: { type: [string, 'null'], enum: [MASTER, SORTEADO, ZONA, SALIDA, null], description: '`ZONA`: anulada sola por un resultado `DENTRO`. `SALIDA`: la perdió quien abandonó o fue expulsado (PBI 12a)' }
         cerradaEn: { type: [string, 'null'], format: date-time }
+    EstadoJugador:
+      type: string
+      enum: [VIVO, ELIMINADO, ABANDONADO, EXPULSADO]
+      description: '`ABANDONADO` y `EXPULSADO` desde la PBI 12a; también `ABANDONADO` si borró su cuenta con la partida en juego'
+    NuevaExpulsion:
+      type: object
+      required: [inscripcionId]
+      properties:
+        inscripcionId: { type: string, format: uuid, description: 'Id de la inscripción del jugador (`Inscrito.id`)' }
+    ReportesSinVer:
+      type: integer
+      minimum: 0
+      description: Reportes de esta partida que el máster aún no ha visto (contador «Reportes» de «Tareas de máster»); 0 para los demás
+    NuevoReporte:
+      type: object
+      required: [tipo, texto]
+      properties:
+        tipo: { type: string, enum: [MISION, JUGADOR], description: '`MISION`: la misión que tiene ahora quien llama; `JUGADOR`: otro jugador de la partida' }
+        inscripcionId: { type: string, format: uuid, description: 'Solo en `JUGADOR`, obligatorio: el jugador reportado (`Inscrito.id`)' }
+        texto: { type: string, minLength: 1, maxLength: 280, example: Se ríe de los que elimina en el grupo de clase. }
+    Reporte:
+      type: object
+      required: [id, tipo, aliasAutor, aliasReportado, mision, origenMision, texto, creadoEn, visto]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [MISION, JUGADOR] }
+        aliasAutor: { type: [string, 'null'], description: Nulo si borró su cuenta («cuenta eliminada») }
+        aliasReportado: { type: [string, 'null'], description: 'Solo en `JUGADOR`; nulo en `MISION` o si el reportado borró su cuenta' }
+        mision: { type: [string, 'null'], description: 'Solo en `MISION`: el texto de la misión reportada' }
+        origenMision:
+          type: [string, 'null']
+          enum: [BIBLIOTECA, IA, null]
+          description: 'Solo en `MISION`. Las de la biblioteca las revisa además el equipo de Ghostmark fuera de la app'
+        texto: { type: string }
+        creadoEn: { type: string, format: date-time }
+        visto: { type: boolean, description: El máster ya había abierto la lista con este reporte }
     EntradaFeed:
       type: object
       required: [tipo, alias, ocurridoEn]
       properties:
-        tipo: { type: string, enum: [ELIMINACION, ANULACION], description: '`ANULACION`, una por cada jugador que revive (PBI 11b). Los abandonos y expulsiones llegan con la PBI 12' }
-        alias: { type: [string, 'null'], description: Alias del eliminado o del que revive; nulo si borró su cuenta («cuenta eliminada») }
+        tipo: { type: string, enum: [ELIMINACION, ANULACION, ABANDONO, EXPULSION], description: '`ANULACION`, una por cada jugador que revive (PBI 11b). `ABANDONO` y `EXPULSION` desde la PBI 12a; un jugador que borra su cuenta con la partida en juego sale como `ABANDONO`' }
+        alias: { type: [string, 'null'], description: 'Alias del eliminado, del que revive o del que se va; nulo si borró su cuenta («cuenta eliminada»)' }
         ocurridoEn: { type: string, format: date-time }
     NuevaInscripcion:
       type: object
@@ -1085,8 +1249,8 @@ components:
         alias: { type: [string, 'null'], description: Nulo si borró su cuenta («cuenta eliminada») }
         esMaster: { type: boolean }
         estado:
-          type: string
-          enum: [VIVO, ELIMINADO]
+          allOf:
+            - $ref: '#/components/schemas/EstadoJugador'
           description: 'Estado del jugador en la partida; VIVO mientras la partida no ha arrancado'
     CodigoInvitacion:
       type: string
@@ -1123,7 +1287,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/ConfiguracionPartida'
         - type: object
-          required: [id, estado, codigoInvitacion, enlace, numInscritos, creadaEn, resultado, disputasPorArbitrar]
+          required: [id, estado, codigoInvitacion, enlace, numInscritos, creadaEn, resultado, disputasPorArbitrar, reportesSinVer]
           properties:
             id: { type: string, format: uuid }
             estado: { $ref: '#/components/schemas/EstadoPartida' }
@@ -1133,10 +1297,11 @@ components:
             creadaEn: { type: string, format: date-time }
             resultado: { $ref: '#/components/schemas/ResultadoPartida' }
             disputasPorArbitrar: { $ref: '#/components/schemas/DisputasPorArbitrar' }
+            reportesSinVer: { $ref: '#/components/schemas/ReportesSinVer' }
     PartidaResumen:
       description: Tarjeta de la pestaña «Partidas»
       type: object
-      required: [id, nombre, estado, inicioEn, finEn, soyMaster, soyJugador, numInscritos, motivoCancelacion, resultado, disputasPorArbitrar]
+      required: [id, nombre, estado, inicioEn, finEn, soyMaster, soyJugador, miEstado, numInscritos, motivoCancelacion, resultado, disputasPorArbitrar, reportesSinVer]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
@@ -1145,6 +1310,11 @@ components:
         finEn: { type: string, format: date-time }
         soyMaster: { type: boolean }
         soyJugador: { type: boolean, description: La cuenta tiene inscripción en la partida; falso para el máster que no juega }
+        miEstado:
+          oneOf:
+            - $ref: '#/components/schemas/EstadoJugador'
+            - type: 'null'
+          description: 'Mi estado en la partida desde que arranca; nulo si no juego o aún no ha arrancado. Con `ABANDONADO` o `EXPULSADO`, Inicio la marca como terminada para mí (PBI 12a)'
         numInscritos: { type: integer, minimum: 0 }
         motivoCancelacion:
           type: [string, 'null']
@@ -1152,6 +1322,7 @@ components:
           description: Solo en una partida `CANCELADA`, el motivo de su evento `PARTIDA_CANCELADA`; nulo en los demás estados
         resultado: { $ref: '#/components/schemas/ResultadoPartida' }
         disputasPorArbitrar: { $ref: '#/components/schemas/DisputasPorArbitrar' }
+        reportesSinVer: { $ref: '#/components/schemas/ReportesSinVer' }
     ResultadoPartida:
       description: Solo en una partida `CERRADA`, el resultado de su evento `PARTIDA_CERRADA`; nulo en los demás estados
       type: [object, 'null']
@@ -1257,7 +1428,7 @@ components:
         detail: { type: string }
         codigo:
           type: string
-          enum: [DATOS_NO_VALIDOS, ALIAS_OCUPADO, EMAIL_OCUPADO, CREDENCIALES_INCORRECTAS, NO_AUTENTICADO, TOKEN_NO_VALIDO, NO_ENCONTRADA, NO_ES_MASTER, PARTIDA_NO_EDITABLE, NORMAS_NO_ACEPTADAS, YA_INSCRITO, ES_MASTER, PARTIDA_NO_ABIERTA, POCOS_JUGADORES, PARTIDA_NO_EN_JUEGO, JUGADOR_ELIMINADO, CODIGO_INCORRECTO, CODIGO_CADUCADO, INTENTOS_BLOQUEADOS, HORARIO_LECTIVO, MISIONES_DE_BIBLIOTECA, LIMITE_TANDAS, MISION_YA_REVISADA, IA_NO_DISPONIBLE, DISPUTA_ABIERTA, DISPUTAS_PENDIENTES, ELIMINACION_NO_DISPUTABLE, PLAZO_DISPUTA_VENCIDO, DISPUTA_YA_ABIERTA, DISPUTA_NO_ABIERTA, YA_RESPONDIDA, NO_PUEDE_RESPONDER, NO_ES_ARBITRO]
+          enum: [DATOS_NO_VALIDOS, ALIAS_OCUPADO, EMAIL_OCUPADO, CREDENCIALES_INCORRECTAS, NO_AUTENTICADO, TOKEN_NO_VALIDO, NO_ENCONTRADA, NO_ES_MASTER, PARTIDA_NO_EDITABLE, NORMAS_NO_ACEPTADAS, YA_INSCRITO, ES_MASTER, PARTIDA_NO_ABIERTA, POCOS_JUGADORES, PARTIDA_NO_EN_JUEGO, JUGADOR_ELIMINADO, CODIGO_INCORRECTO, CODIGO_CADUCADO, INTENTOS_BLOQUEADOS, HORARIO_LECTIVO, MISIONES_DE_BIBLIOTECA, LIMITE_TANDAS, MISION_YA_REVISADA, IA_NO_DISPONIBLE, DISPUTA_ABIERTA, DISPUTAS_PENDIENTES, ELIMINACION_NO_DISPUTABLE, PLAZO_DISPUTA_VENCIDO, DISPUTA_YA_ABIERTA, DISPUTA_NO_ABIERTA, YA_RESPONDIDA, NO_PUEDE_RESPONDER, NO_ES_ARBITRO, JUGADOR_FUERA, ULTIMO_VIVO, SIN_MISION]
         intentosRestantes: { type: integer, minimum: 1, maximum: 2, description: 'Solo en `CODIGO_INCORRECTO` y `CODIGO_CADUCADO`; nunca vale 0, porque el tercer fallo responde `INTENTOS_BLOQUEADOS`' }
         bloqueadoHasta: { type: string, format: date-time, description: Solo en `INTENTOS_BLOQUEADOS` }
         motivo: { type: string, enum: [CAZADOR, OBJETIVO], description: Solo en `HORARIO_LECTIVO` }

@@ -178,7 +178,7 @@ erDiagram
 - **Si el máster juega,** tiene su inscripción como cualquier otro, con las normas aceptadas en ese momento y el horario de su cuenta copiado: se crea al crear la partida o al activar «Yo también juego», y se borra si lo desactiva antes del arranque. Un máster que no juega no puede inscribirse con el código.
   - Crear (2.2) y editar (2.6) la partida entran antes que esta tabla. La **3.2** crea la inscripción al crear la partida y, en su migración, la de los másteres que juegan en las partidas que ya existan (normas aceptadas en `creada_en`). La **2.6** la crea o la borra al editar «Yo también juego».
 - **Si un jugador borra su cuenta,** en la misma transacción que el borrado de la cuenta:
-  - Partida `EN_JUEGO` o `CERRADA` (R11-33): se borran sus filas de `franja_horario_inscripcion` y la inscripción se queda con `cuenta_id` a `null`, porque la cadena, los eventos y el resultado la siguen usando. Qué pasa con su lugar en la cadena se decide con la PBI 12 (abandonar).
+  - Partida `EN_JUEGO` o `CERRADA` (R11-33): se borran sus filas de `franja_horario_inscripcion` y la inscripción se queda con `cuenta_id` a `null`, porque la cadena, los eventos y el resultado la siguen usando. Desde la PBI 12a, en cada partida `EN_JUEGO` se le aplica además el abandono (R12-68, ver «Abandonar y expulsar»).
   - Partida sin arrancar (`EN_INSCRIPCION` o `CANCELADA`): se borra su inscripción y, en cascada, su horario en la partida. Los datos de las partidas cerradas se borran con la PBI 14.
   - La clave ajena es `on delete set null`, así que la base de datos no borra la inscripción: lo hace el servicio de borrar la cuenta. Lo añade la 3.2 al borrado de la 1.7.
 - **Eventos:** inscribirse guarda `JUGADOR_INSCRITO` y borrar la inscripción al borrar la cuenta guarda `INSCRIPCION_RETIRADA` con motivo `CUENTA_BORRADA` (tabla de eventos en la tarea 4.1). Los dos llevan solo `inscripcionId`, sin datos de la cuenta, y no se borran: al reproducirlos, la retirada anula la inscripción.
@@ -295,7 +295,7 @@ erDiagram
 |--|--|--|--|
 | `inscripcion_id` | `uuid` | clave primaria; clave ajena a `inscripcion`, `on delete cascade` | Una fila por jugador de la partida, incluido el máster si juega |
 | `partida_id` | `uuid` | clave ajena a `partida`, `on delete cascade`; índice | |
-| `estado` | `varchar(20)` | no nulo; `check (estado in ('VIVO', 'ELIMINADO'))` | La PBI 12 añade `ABANDONADO` y `EXPULSADO` |
+| `estado` | `varchar(20)` | no nulo; `check (estado in ('VIVO', 'ELIMINADO', 'ABANDONADO', 'EXPULSADO'))` | `ABANDONADO` y `EXPULSADO` desde la PBI 12a (ver «Abandonar y expulsar») |
 | `objetivo_id` | `uuid` | clave ajena a `inscripcion` (sin acción al borrar: la fila se borra con la partida); nulo si el jugador está eliminado o es el único vivo | A quién persigue ahora |
 | `mision_id` | `uuid` | clave ajena a `mision`; nulo en los mismos casos | La misión que tiene que cumplir ahora. La 6a.1 decide cómo se guardan las misiones aprobadas de la IA |
 | `eliminaciones` | `smallint` | no nulo; por defecto 0 | Las que ha hecho; deciden el ganador (PBI 8) |
@@ -306,7 +306,7 @@ erDiagram
 
 - **Se crea al arrancar:** en la transacción del arranque, después de `CICLO_FORMADO` y `MISIONES_REPARTIDAS`, una fila `VIVO` por jugador con su objetivo, su misión y un secreto nuevo. La migración rellena las partidas que ya estén `EN_JUEGO` a partir de esos dos eventos; como en SQL no hay `SecureRandom`, el secreto de esas filas son los 20 primeros bytes de `uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())`, sin extensiones.
 - **Qué tarea la toca:** la **7a.2** crea la tabla (migración con el relleno) y la llena al arrancar; la **7a.3** la actualiza al eliminar y pasa la carta a leer de ella; la **7b.1** usa `intentos_fallidos` y `bloqueado_hasta`. Por eso la 7a.3 y la 7b.1 requieren la 7a.2.
-- **Borrar la cuenta:** la fila no tiene datos de la persona y se queda con la inscripción, que en `EN_JUEGO` sigue con `cuenta_id` a `null`; en el feed y en la carta de su cazador sale como «cuenta eliminada». Qué pasa con su lugar en el ciclo se decide con la PBI 12. El test de borrado de cuenta comprueba que la fila sigue y que la API devuelve su alias nulo.
+- **Borrar la cuenta:** la fila no tiene datos de la persona y se queda con la inscripción, que en `EN_JUEGO` sigue con `cuenta_id` a `null`; en el feed y en la carta de su cazador sale como «cuenta eliminada». Desde la PBI 12a, si la partida está `EN_JUEGO`, se le aplica el abandono y su cazador lo hereda (R12-68). El test de borrado de cuenta comprueba que la fila sigue y que la API devuelve su alias nulo.
 
 ### Código de vida
 
@@ -343,7 +343,7 @@ erDiagram
 
 ### Feed y jugador eliminado
 
-- **Feed:** `GET /partidas/{id}/feed`, con la partida `EN_JUEGO` o `CERRADA`, lista las eliminaciones, de la más reciente a la más antigua, con el alias de la víctima y la hora, sin el cazador. Sale de los eventos `JUGADOR_ELIMINADO`. Las anulaciones llegan con la 11b (ver «Disputas»); los abandonos y expulsiones, con la PBI 12.
+- **Feed:** `GET /partidas/{id}/feed`, con la partida `EN_JUEGO` o `CERRADA`, lista las eliminaciones, de la más reciente a la más antigua, con el alias de la víctima y la hora, sin el cazador. Sale de los eventos `JUGADOR_ELIMINADO`. Las anulaciones llegan con la 11b (ver «Disputas»); los abandonos y expulsiones, con la PBI 12a (ver «Abandonar y expulsar»).
 - **Intentos en la carta:** la carta propia lleva `intentosRestantes` (3 menos `intentos_fallidos`: 3, 2 o 1) y `bloqueadoHasta` (`bloqueado_hasta` si aún no ha pasado; nulo si no), para que «Eliminar» enseñe los intentos que quedan y el bloqueo al abrirse, sin esperar a un fallo. Con el jugador eliminado o sin objetivo, los dos son nulos.
 - **Jugador eliminado:** su carta devuelve `estado = ELIMINADO`, sin objetivo ni misión. La app le enseña una vez «Te han cazado», sin decir quién (R11-14), y después la pestaña Misión en gris como espectador, con el feed. La disputa de los 10 minutos llega con la PBI 11a (`disputarHasta` en la carta, ver «Disputas»).
 
@@ -607,7 +607,7 @@ erDiagram
         timestamptz plazo_hasta
         varchar estado "ABIERTA, RESUELTA, SIN_OBJETO"
         varchar razon "CAZADOR, VICTIMA; nula si no está resuelta"
-        varchar resuelta_por "MASTER, SORTEADO, ZONA"
+        varchar resuelta_por "MASTER, SORTEADO, ZONA, SALIDA"
         timestamptz abierta_en
         timestamptz respondida_en
         timestamptz cerrada_en
@@ -631,7 +631,7 @@ Copia del estado de cada disputa, que se actualiza en la misma transacción que 
 | `plazo_hasta` | `timestamptz` | no nulo | Hasta cuándo puede decidir el árbitro actual |
 | `estado` | `varchar(20)` | no nulo; `check (estado in ('ABIERTA', 'RESUELTA', 'SIN_OBJETO'))` | `SIN_OBJETO`: una disputa por negativa que se cierra sola (R12-21) o una disputa sobre una eliminación anulada en cadena |
 | `razon` | `varchar(10)` | `check (razon in ('CAZADOR', 'VICTIMA'))`; no nula si y solo si `estado = 'RESUELTA'` | A quién da la razón el árbitro |
-| `resuelta_por` | `varchar(10)` | `check (resuelta_por in ('MASTER', 'SORTEADO', 'ZONA'))`; no nula si y solo si `estado = 'RESUELTA'` | `ZONA`: anulada sola por un resultado de zona `DENTRO` |
+| `resuelta_por` | `varchar(10)` | `check (resuelta_por in ('MASTER', 'SORTEADO', 'ZONA', 'SALIDA'))`; no nula si y solo si `estado = 'RESUELTA'` | `ZONA`: anulada sola por un resultado de zona `DENTRO`. `SALIDA` (PBI 12a): perdida por quien abandona o es expulsado (R12-66) |
 | `abierta_en`, `respondida_en`, `cerrada_en` | `timestamptz` | `abierta_en` no nulo; los otros, nulos hasta que pasa | |
 
 - Migración: `V202611161900__disputa.sql`. Además del índice por `partida_id`, un índice parcial sobre `(cazador_id) where estado = 'ABIERTA'` para la regla del bloqueo, que se mira en cada eliminación.
@@ -654,7 +654,7 @@ Copia del estado de cada disputa, que se actualiza en la misma transacción que 
 
 ### Árbitro
 
-- **Sorteo:** entre las inscripciones de la partida, vivas o eliminadas, que tengan cuenta y no sean el cazador, la víctima ni la del máster. Se usa `SecureRandom` y se excluye a quien ya la tuvo, según sus `DISPUTA_ARBITRO_SORTEADO`. Si no queda nadie nuevo, se sortea otra vez entre todos los candidatos. Si no hay ningún candidato, la decide el máster aunque esté implicado.
+- **Sorteo:** entre las inscripciones de la partida, vivas o eliminadas (nunca abandonadas ni expulsadas, R12-72), que tengan cuenta y no sean el cazador, la víctima ni la del máster. Se usa `SecureRandom` y se excluye a quien ya la tuvo, según sus `DISPUTA_ARBITRO_SORTEADO`. Si no queda nadie nuevo, se sortea otra vez entre todos los candidatos. Si no hay ningún candidato, la decide el máster aunque esté implicado.
 - **Vencimiento:** la tarea programada del cierre (cada minuto y antes de atender cada petición, como `TareaCierre`) revisa las disputas `ABIERTA` con `plazo_hasta` ya pasado. A cada una le sortea un árbitro nuevo con `plazo_hasta = ahora + plazo_disputa_horas` y guarda `DISPUTA_ARBITRO_SORTEADO` con `motivo = PLAZO_VENCIDO`. Ejemplo (R12-23): con un plazo de 6 h, una disputa abierta a las 10:00 pasa a las 16:00 a un sorteado, que tiene hasta las 22:00.
 - **Qué ve:** el árbitro ve la disputa con los alias de cazador y víctima, la misión (la que cumplió el cazador en `ELIMINACION`, o su misión actual en `NEGATIVA`), los dos textos y el resultado de zona. Nada más de la cadena (B12).
 
@@ -743,3 +743,121 @@ El máster que no juega no tiene inscripción: abre y responde 404, como con la 
 - **11b.4 (tests de aceptación):** los dos criterios, con eliminaciones en cadena.
 
 **Orden de subida: la 11b.3 antes que la 11b.2.** La app actual pinta cada entrada del feed como una eliminación, sin mirar `tipo`: si el servidor mandara `ANULACION` antes, en producción saldría «Marta fue eliminada» justo cuando revive. La app nueva funciona con el servidor actual, que todavía no manda `ANULACION`. La PR de la 11b.2 no se fusiona hasta que la 11b.3 esté en `main`.
+
+## Abandonar y expulsar (PBI 12a, #12) y reportar (PBI 12b, #364)
+
+Un jugador puede irse de la partida cuando quiera, sin dar explicaciones, y el máster puede expulsarlo. En los dos casos su cazador hereda su objetivo y su misión, como al eliminar, pero nadie suma una eliminación (§5 de la Descripción). Cualquier jugador puede además reportar su misión o a otro jugador, y el reporte le llega al máster (§14, R12-55). Este diseño es común a la 12a y la 12b, que desde aquí se hacen a la vez.
+
+```mermaid
+erDiagram
+    partida ||--o{ reporte : "reportes"
+    reporte }o--|| inscripcion : "autor"
+    reporte }o--o| inscripcion : "jugador reportado"
+    reporte }o--o| mision : "misión reportada"
+    reporte {
+        uuid id PK
+        uuid partida_id FK
+        uuid autor_id FK
+        varchar tipo "MISION, JUGADOR"
+        uuid reportado_id FK "solo en JUGADOR"
+        uuid mision_id FK "solo en MISION"
+        varchar texto "1-280"
+        timestamptz creado_en
+        timestamptz visto_en "nulo hasta que lo ve el máster"
+    }
+```
+
+### Cuándo y quién (R12-65, R12-69, R12-77)
+
+- Solo con la partida `EN_JUEGO` y antes de `fin_en`; desde `fin_en` la partida solo espera a sus disputas para cerrarse y se responde `PARTIDA_NO_EN_JUEGO`. Salir de la sala de espera o quitar a un inscrito antes del arranque queda para L2.
+- **Abandonar:** cualquier jugador `VIVO` o `ELIMINADO`, también el máster si juega (sigue siendo máster).
+- **Expulsar:** solo el máster, juegue o no, a cualquier jugador `VIVO` o `ELIMINADO` que no sea él. Sin motivo (R12-71).
+- **Último vivo:** si quien se iría es el único `VIVO`, se responde 409 `ULTIMO_VIVO`. La partida se cierra sola en cuanto vence el plazo de disputa (ver «Cierre con disputas»).
+- Un jugador ya `ABANDONADO` o `EXPULSADO` no puede volver a irse: 409 `JUGADOR_FUERA`.
+
+### Salir de la partida
+
+Operación del servidor `salir(partida, inscripcion, motivo, ahora)`, con `motivo` `ABANDONO`, `EXPULSION` o `CUENTA_BORRADA`. En una transacción, con la fila de la partida bloqueada como al guardar cualquier evento:
+
+1. **Disputas de quien se va (R12-66, R12-78):**
+   - `ELIMINACION` `ABIERTA` en la que es el cazador: queda `RESUELTA` con `razon = VICTIMA` y `resuelta_por = SALIDA`, y la eliminación se anula con la operación `anular` de la 11b (la víctima revive y el ciclo se rehace).
+   - `ELIMINACION` `ABIERTA` en la que es la víctima: queda `RESUELTA` con `razon = CAZADOR` y `resuelta_por = SALIDA`; la eliminación queda firme y el cazador se desbloquea.
+   - `NEGATIVA` `ABIERTA` en la que es el cazador o la víctima: queda `SIN_OBJETO`.
+   - Disputas `ABIERTA` en las que es el árbitro sorteado (R12-72): se sortea otro árbitro con `plazo_hasta = ahora + plazo_disputa_horas` y se guarda `DISPUTA_ARBITRO_SORTEADO` con `motivo = ARBITRO_FUERA`.
+   - Se guarda `DISPUTA_RESUELTA` por cada una que se cierra. Las disputas van primero porque una anulación puede revivir jugadores y rehacer el ciclo: la herencia del paso 2 se aplica sobre el ciclo ya rehecho.
+2. **Herencia, si estaba `VIVO`:** el jugador que lo tenía de objetivo hereda su objetivo y su misión, no suma eliminación y vuelve a 0 fallos sin bloqueo, porque su objetivo cambia. Si el objetivo heredado es él mismo, es el único vivo: se queda sin objetivo ni misión y la partida se cierra cuando no quede nada pendiente, con `motivo = ULTIMO_SUPERVIVIENTE`. Una disputa por negativa del heredero sobre quien se va ya quedó sin objeto en el paso 1.
+3. **Estado:** `ABANDONADO` (también con `CUENTA_BORRADA`) o `EXPULSADO`, sin objetivo ni misión y con `salida_en`. Si estaba `ELIMINADO` no hay herencia y conserva `eliminado_en`. Sus `eliminaciones` siguen contando en el feed y en el Wrapped, pero no para ganar: el resultado solo mira las filas `VIVO` (ver «Resultado»).
+4. Se guarda `JUGADOR_ABANDONA` o `JUGADOR_EXPULSADO` y se actualiza `jugador_partida`.
+
+**Borrar la cuenta (R12-68):** el servicio de borrar la cuenta llama a `salir` con `CUENTA_BORRADA` en cada partida `EN_JUEGO`, antes de `fin_en`, en la que la cuenta esté `VIVO` o `ELIMINADO`, con las filas de las partidas bloqueadas en orden de `id` (ver «`evento`»). Si es el único vivo, no se aplica: la partida se cierra sola poco después y su alias sale como «cuenta eliminada». El test de borrado de cuenta comprueba que su cazador hereda.
+
+### Después de salir (R12-67, R12-70)
+
+- **Feed:** una entrada `ABANDONO` o `EXPULSION` con el alias de quien se va (nulo con `CUENTA_BORRADA`, «cuenta eliminada») y la hora, sin motivo. Sale de los eventos `JUGADOR_ABANDONA` y `JUGADOR_EXPULSADO`.
+- **Lista de jugadores:** `Inscrito.estado` es `ABANDONADO` o `EXPULSADO`, visible para todos.
+- **`PartidaResumen.miEstado`:** el estado de quien llama en la partida (`VIVO`, `ELIMINADO`, `ABANDONADO`, `EXPULSADO`); nulo si no juega o la partida no ha arrancado. Con él, Inicio pone la partida en el grupo de terminadas con «Has abandonado» o «Te han expulsado», y al tocarla se abre una pantalla que lo explica, sin carta ni feed. Al cerrarse la partida ve el resultado como todos (y el Wrapped con la PBI 14).
+- **Qué ya no puede hacer:** la carta, el código de vida, eliminar, el feed, abrir, responder y ver disputas responden 409 `JUGADOR_FUERA` (§13). Solo ve la partida en sus listas y puede reportar.
+
+### `reporte` (12b)
+
+| Columna | Tipo | Restricciones | Regla de producto |
+|--|--|--|--|
+| `id` | `uuid` | clave primaria | |
+| `partida_id` | `uuid` | clave ajena a `partida`, `on delete cascade`; índice | |
+| `autor_id` | `uuid` | no nulo; clave ajena a `inscripcion` | Quien reporta. Con la cuenta borrada, su alias sale como «cuenta eliminada» (criterio 2) |
+| `tipo` | `varchar(10)` | no nulo; `check (tipo in ('MISION', 'JUGADOR'))` | «Mi misión» o «Un jugador» (R12-73) |
+| `reportado_id` | `uuid` | clave ajena a `inscripcion`; no nulo si y solo si `tipo = 'JUGADOR'`; distinto de `autor_id` | El jugador reportado. Nunca la inscripción del máster (B27) |
+| `mision_id` | `uuid` | clave ajena a `mision`; no nulo si y solo si `tipo = 'MISION'` | La misión que tenía el autor al reportar. Si es de la biblioteca (`partida_id` nulo), el equipo de Ghostmark la revisa fuera de la app (R12-55) |
+| `texto` | `varchar(280)` | no nulo; de 1 a 280 caracteres sin contar espacios de los extremos | |
+| `creado_en` | `timestamptz` | no nulo | |
+| `visto_en` | `timestamptz` | nulo hasta que el máster abre la lista | Para el contador de no vistos (R12-75) |
+
+- Migración (12a.1): `V202611291800__abandono_reporte.sql`, que además amplía los `check` de `jugador_partida.estado` y `disputa.resuelta_por` y añade `jugador_partida.salida_en`.
+- Un reporte no cambia el estado de la partida, así que no es un evento ni sale en el feed. Reportar la propia misión no la cambia (R12-76).
+- **Borrar la cuenta:** el reporte no tiene datos de la persona; se queda con las inscripciones, que en `EN_JUEGO` siguen con `cuenta_id` a `null`, y los alias salen como «cuenta eliminada». El test de borrado de cuenta lo comprueba (12b.1).
+- Qué pasa con los reportes al cerrar la partida lo decide la 14.1, con el resto del borrado.
+
+### Reportar (12b)
+
+`POST /partidas/{id}/reportes` con `tipo`, `texto` y, en `JUGADOR`, `inscripcionId`.
+
+- **Quién (R12-74):** cualquier jugador de la partida, en cualquier estado (vivo, eliminado, abandonado o expulsado), también el máster si juega. El máster que no juega recibe 404, como con la carta.
+- La partida tiene que estar `EN_JUEGO` (`PARTIDA_NO_EN_JUEGO`).
+- **`MISION`:** se guarda la misión actual del autor. Si no tiene (eliminado, fuera o único vivo), 409 `SIN_MISION`.
+- **`JUGADOR`:** `inscripcionId` tiene que ser otro jugador de la partida (si no, 400 `DATOS_NO_VALIDOS`) y no el máster (409 `ES_MASTER`).
+
+### Ver los reportes (12b)
+
+- `GET /partidas/{id}/reportes`, solo el máster (`NO_ES_MASTER`), juegue o no: todos los de la partida, del más nuevo al más antiguo, con el alias del autor, el tipo, el alias del reportado o el texto de la misión y de dónde sale (`BIBLIOTECA` o `IA`), el texto, la hora y si ya lo había visto.
+- `POST /partidas/{id}/reportes/vistos`, solo el máster: pone `visto_en = ahora` en los que no lo tenían. La app lo llama al abrir la lista, y el contador vuelve a 0 (R12-75).
+- `Partida.reportesSinVer` y `PartidaResumen.reportesSinVer`: los reportes de la partida sin `visto_en`, para el máster; 0 para los demás. Es el contador «Reportes» de «Tareas de máster».
+
+### Eventos
+
+| Tipo | Cuándo | `datos` | Tarea |
+|--|--|--|--|
+| `JUGADOR_ABANDONA` | El jugador abandona o borra su cuenta con la partida en juego | `inscripcionId`, `motivo` (`PROPIO`, `CUENTA_BORRADA`), `herederoId`, `objetivoHeredadoId` y `misionHeredadaId` (nulos si estaba eliminado; los dos últimos también si el heredero queda como único vivo) | 12a.2 |
+| `JUGADOR_EXPULSADO` | El máster lo expulsa | Los mismos, sin `motivo` | 12a.2 |
+| `DISPUTA_RESUELTA` (cambia) | También cuando quien se va pierde su disputa | `resueltaPor` puede ser `SALIDA` | 12a.2 |
+| `DISPUTA_ARBITRO_SORTEADO` (cambia) | También cuando se va el árbitro sorteado | `motivo` puede ser `ARBITRO_FUERA` | 12a.2 |
+
+Al reconstruir el estado, `jugador_partida` tiene que coincidir con el efecto de estos eventos.
+
+### Quién puede hacer qué
+
+| Operación | Jugador vivo | Jugador eliminado | Abandonado o expulsado | Máster que juega | Máster que no juega | Otra cuenta |
+|--|--|--|--|--|--|--|
+| Abandonar | Sí (no si es el único vivo) | Sí | No (`JUGADOR_FUERA`) | Como jugador | No (404) | No (404) |
+| Expulsar | No (`NO_ES_MASTER`) | No (`NO_ES_MASTER`) | No (`NO_ES_MASTER`) | Sí, a otro | Sí | No (404) |
+| Reportar | Sí | Sí, solo a un jugador | Sí, solo a un jugador | Como jugador | No (404) | No (404) |
+| Ver los reportes | No (`NO_ES_MASTER`) | No (`NO_ES_MASTER`) | No (`NO_ES_MASTER`) | Sí | Sí | No (404) |
+| Carta, código, eliminar, feed y disputas | Como antes | Como antes | No (`JUGADOR_FUERA`) | Como jugador | Como antes | No (404) |
+
+### Quién hace qué
+
+- **12a.2 (servidor):** `salir` (pasos 1-4), abandonar y expulsar, el abandono al borrar la cuenta, `ABANDONO` y `EXPULSION` en el feed, `Inscrito.estado` y `PartidaResumen.miEstado`, y `JUGADOR_FUERA` en las operaciones de la tabla.
+- **12a.3 (app):** «Abandonar» en Partida con confirmación, «Expulsar» en la lista de jugadores del máster con «¿Expulsar a Pablo? No se puede deshacer», los estados en la lista y el feed, y la partida marcada en Inicio con su pantalla.
+- **12a.4 (tests de aceptación):** los dos criterios, con la disputa perdida al expulsar.
+- **12b.1 (servidor):** `reporte`, reportar, ver los reportes, marcarlos vistos, `reportesSinVer` y el test de borrado de cuenta.
+- **12b.2 (app):** «Reportar» en Partida («Mi misión» o «Un jugador», con texto), el contador «Reportes» y la lista del máster.
+- **12b.3 (tests de aceptación):** los dos criterios.
