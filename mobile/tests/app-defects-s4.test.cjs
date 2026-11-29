@@ -10,7 +10,10 @@ test('#353 configura el logo de GhostMark para el icono y el icono adaptativo An
   const config = JSON.parse(read('app.json'));
   assert.equal(config.expo.icon, './assets/app-icon.png');
   assert.equal(config.expo.android.adaptiveIcon.foregroundImage, './assets/app-icon.png');
-  assert.ok(fs.existsSync(path.join(__dirname, '../assets/app-icon.png')));
+  assert.equal(config.expo.android.adaptiveIcon.backgroundColor, '#5E4EB7', 'fondo morado del logo');
+  const png = fs.readFileSync(path.join(__dirname, '../assets/app-icon.png'));
+  assert.equal(png.readUInt32BE(16), 1024, 'ancho del PNG');
+  assert.equal(png.readUInt32BE(20), 1024, 'alto del PNG');
 });
 
 test('#354 centra icono y texto en copiar enlace y borrar cuenta', () => {

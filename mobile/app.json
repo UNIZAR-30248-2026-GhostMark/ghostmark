@@ -42,7 +42,7 @@
       "package": "com.ghostmark.ghostmark",
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon.png",
-        "backgroundColor": "#D2C6F6"
+        "backgroundColor": "#5E4EB7"
       }
     },
     "ios": {}

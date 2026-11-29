@@ -34,6 +34,7 @@ const gameDate = load('utils/gameDate.ts');
 const gameResult = load('utils/gameResult.ts');
 const common = {
   'react-native': native,
+  'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
   '@expo/vector-icons': { Ionicons: 'Ionicons' },
   '@react-navigation/native': { useFocusEffect: (effect) => React.useEffect(effect, [effect]), useIsFocused: () => true },
   '../components/ConfirmDialog': { ConfirmDialog: 'ConfirmDialog' },

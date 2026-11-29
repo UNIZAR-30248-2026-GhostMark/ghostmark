@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   ringWrap: { alignItems: "center", height: 286, justifyContent: "center", marginTop: 7, width: 286 },
   ringText: { alignItems: "center", justifyContent: "center", position: "absolute" },
   codeLabel: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 14 },
-  code: { color: colors.white, ...bangers(48), letterSpacing: 1, marginTop: 8, textAlign: "center", width: 230 },
+  code: { color: colors.white, ...bangers(48), letterSpacing: 1, marginTop: 8, textAlign: "center", width: 210 },
   seconds: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 14, marginTop: 8 },
   turnPhone: { alignSelf: "stretch", color: colors.white, ...bangers(29), lineHeight: 38, marginTop: "auto", paddingBottom: 42, paddingTop: 4, textAlign: "center", textShadowColor: colors.ink, textShadowOffset: { height: 2, width: 1 }, textShadowRadius: 0 },
   errorState: { alignItems: "center", marginTop: 7, width: "100%" },
