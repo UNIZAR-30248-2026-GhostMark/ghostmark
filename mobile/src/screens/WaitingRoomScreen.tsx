@@ -74,7 +74,8 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
   const canReviewSchedule = !isMaster || masterPlays;
   const canStart = (players?.length ?? 0) >= MIN_PLAYERS;
   const rows = Math.ceil((players?.length ?? 0) / 3);
-  const canvasHeight = Math.max(245, Math.min(335, height - 420), rows * rowHeight + 30);
+  // Los controles del máster caben en un pie compacto, dejando el máximo espacio posible para inscritos.
+  const canvasHeight = Math.max(245, Math.min(335, height - (isMaster ? 380 : 420)), rows * rowHeight + 30);
 
   useEffect(() => {
     if (!isFocused) return undefined;
@@ -193,9 +194,9 @@ const styles = StyleSheet.create({
   playerName: { backgroundColor: colors.white, borderColor: colors.ink, borderRadius: 9, borderWidth: 1, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11, marginTop: -6, paddingHorizontal: 8, paddingVertical: 2 },
   memberCount: { alignSelf: "center", backgroundColor: colors.textMuted, borderColor: colors.ink, borderRadius: 9, borderWidth: 1, bottom: 4, left: 108, paddingHorizontal: 12, paddingVertical: 4, position: "absolute" },
   memberCountText: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 12 },
-  footer: { gap: 13, paddingBottom: 10, paddingHorizontal: 24, paddingTop: 8 },
-  reviewButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 15, borderWidth: 3, boxShadow: `0px 5px 0px ${colors.ink}`, paddingVertical: 12 },
-  reviewText: { alignSelf: "stretch", color: colors.text, ...bangers(21), letterSpacing: 0.7, textAlign: "center" },
+  footer: { gap: 8, paddingBottom: 8, paddingHorizontal: 24, paddingTop: 6 },
+  reviewButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 3, boxShadow: `0px 4px 0px ${colors.ink}`, minHeight: 43, paddingHorizontal: 12, paddingVertical: 6 },
+  reviewText: { alignSelf: "stretch", color: colors.text, ...bangers(18), lineHeight: 23, letterSpacing: 0.5, textAlign: "center" },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
   errorBox: { gap: 14, width: "100%" },
   error: { color: colors.danger, fontFamily: "ZenMaruBold", fontSize: 13, lineHeight: 18, textAlign: "center" },

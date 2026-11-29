@@ -25,10 +25,17 @@ export function GameTabScreen({ navigation, route }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [isClosing, setIsClosing] = useState(false);
   const [hasDisputes, setHasDisputes] = useState(false);
+  const [zones, setZones] = useState<SafeZone[]>();
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getMyGames(), getPlayers(route.params.gameId)]).then(([games, members]) => {
+    void Promise.all([
+      getMyGames(),
+      getPlayers(route.params.gameId),
+      // Zonas y disputas son complementos: si uno falla, la partida y sus jugadores siguen visibles.
+      getSafeZones(route.params.gameId).catch(() => undefined),
+      getDisputes(route.params.gameId).catch(() => undefined),
+    ]).then(([games, members, safeZones, disputes]) => {
       const current = games.find((item) => item.id === route.params.gameId);
       if (!current) throw new Error("Partida no disponible");
       if (!active) return;
@@ -38,8 +45,9 @@ export function GameTabScreen({ navigation, route }: Props) {
       }
       setGame(current);
       setPlayers(members);
+      setZones(safeZones?.zonas ?? []);
+      setHasDisputes((disputes?.length ?? 0) > 0);
       setError(undefined);
-      void getDisputes(current.id).then((disputes) => { if (active) setHasDisputes(disputes.length > 0); }).catch(() => { if (active) setHasDisputes(false); });
     }).catch((requestError: unknown) => {
       if (active) setError(requestError instanceof ApiError ? requestError.message : "No hemos podido cargar la partida. Comprueba la conexión e inténtalo de nuevo.");
     });
@@ -71,7 +79,7 @@ export function GameTabScreen({ navigation, route }: Props) {
       <Tabs game={game} navigation={navigation} />
       {error ? <View style={styles.errorState}><Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text><PrimaryButton onPress={() => setAttempt((value) => value + 1)}>REINTENTAR</PrimaryButton></View>
         : !game || !players ? <View style={styles.loading}><ActivityIndicator color={colors.lime} size="large" /><Text style={styles.loadingText}>CARGANDO PARTIDA…</Text></View>
-          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel gameId={game.id} navigation={navigation} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{players.map((player) => <PlayerRow currentAlias={getCurrentAccount()?.alias} key={player.id} player={player} />)}</View></>}
+          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel navigation={navigation} zones={zones ?? []} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{players.map((player) => <PlayerRow currentAlias={getCurrentAccount()?.alias} key={player.id} player={player} />)}</View></>}
     </ScrollView>
     {game ? <Actions gameId={game.id} hasDisputes={hasDisputes} isClosing={isClosing} isMaster={game.soyMaster} navigation={navigation} onClose={confirmFinish} /> : null}
     <ConfirmDialog confirmLabel="Cerrar" destructive message="Termina para todos y no se puede deshacer." onCancel={() => setConfirmingClose(false)} onConfirm={() => { setConfirmingClose(false); void finishGame(); }} title="¿Cerrar la partida?" visible={confirmingClose} />
@@ -92,7 +100,7 @@ function Tabs({ game, navigation }: { game?: GameSummary; navigation: Props["nav
 
 function MasterTasks({ disputes }: { disputes: number }) {
   // Son contadores informativos: la lista se abre siempre con el botón grande del pie.
-  return <View><Text style={styles.sectionTitle}>TAREAS DE MÁSTER</Text><View style={styles.taskRow}><TaskCard color="white" label="Disputas" number={disputes} /><TaskCard color="lavender" label="Misiones IA" /><TaskCard color="purple" label="Reportes" /></View></View>;
+  return <View><Text style={styles.sectionTitle}>TAREAS DE MÁSTER</Text><View style={styles.taskRow}><TaskCard color="white" label="Disputas" number={disputes} /><TaskCard color="purple" label="Reportes" /></View></View>;
 }
 
 function TaskCard({ color, label, number = 0 }: { color: "white" | "lavender" | "purple"; label: string; number?: number }) {
@@ -101,14 +109,8 @@ function TaskCard({ color, label, number = 0 }: { color: "white" | "lavender" | 
   return <View style={[styles.taskCard, colorStyle]}><Text style={[styles.taskNumber, textStyle]}>{number}</Text><Text style={[styles.taskLabel, textStyle]}>{label}</Text></View>;
 }
 
-function ZonesPanel({ gameId, navigation }: { gameId: string; navigation: Props["navigation"] }) {
-  const [zones, setZones] = useState<SafeZone[]>();
-  useEffect(() => {
-    let active = true;
-    getSafeZones(gameId).then((result) => { if (active) setZones(result.zonas); }).catch(() => { if (active) setZones([]); });
-    return () => { active = false; };
-  }, [gameId]);
-  if (!zones?.length) return null;
+function ZonesPanel({ navigation, zones }: { navigation: Props["navigation"]; zones: SafeZone[] }) {
+  if (!zones.length) return null;
   return <View><View style={styles.zonesHeading}><Text style={styles.sectionTitle}>ZONAS SEGURAS</Text><Text style={styles.zoneCount}>{zones.length} {zones.length === 1 ? "zona" : "zonas"}</Text></View><View style={styles.mapPreview}><MapZones height={194} interactive={false} zones={zones} /><Pressable accessibilityHint="Abre el mapa a pantalla completa" accessibilityLabel="Ver mapa de zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("SafeZonesMap", { zones })} style={styles.mapTapTarget}><View pointerEvents="none" style={styles.mapPreviewHint}><Text style={styles.mapPreviewText}>VER MAPA</Text></View></Pressable></View><View style={styles.zoneNote}><Text style={styles.zoneShield}>⌾</Text><Text style={styles.zoneNoteText}>No se elimina dentro de una zona. Nadie ve dónde estás.</Text></View></View>;
 }
 

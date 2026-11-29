@@ -12,6 +12,7 @@ function loadHome() {
   new Function('require', 'module', 'exports', code)((id) => {
     if (id === '@expo/vector-icons') return { Ionicons: 'Ionicons' };
     if (id === '@react-navigation/native') return { useIsFocused: () => true };
+    if (id === 'react-native-svg') return { __esModule: true, default: 'Svg', Line: 'Line' };
     if (id === 'react-native') return { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View' };
     if (id === '../api/game') return { getMyGames: async () => [] };
     if (id === '../components/PrimaryButton') return { PrimaryButton: 'PrimaryButton' };
@@ -59,6 +60,17 @@ test('Inicio coloca las demás partidas en juego antes que las cerradas', () => 
 
   assert.equal(selected.featuredGame, featured);
   assert.deepEqual(selected.otherGames, [alsoActive, closed]);
+});
+
+test('Inicio ordena cada grupo de partidas de la más reciente a la más antigua', () => {
+  const featured = { ...game('destacada', 'EN_JUEGO'), inicioEn: '2026-11-01T10:00:00Z' };
+  const newer = { ...game('nueva', 'EN_JUEGO'), inicioEn: '2026-11-05T10:00:00Z' };
+  const older = { ...game('antigua', 'EN_JUEGO'), inicioEn: '2026-11-02T10:00:00Z' };
+
+  const selected = selectHomeGames([featured, older, newer]);
+
+  assert.equal(selected.featuredGame, newer, 'la más reciente ocupa la tarjeta principal');
+  assert.deepEqual(selected.otherGames, [older, featured]);
 });
 
 test('Inicio pone en grande la partida en inscripción antes que una cerrada (R11-23)', () => {

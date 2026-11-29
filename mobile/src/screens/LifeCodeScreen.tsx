@@ -90,7 +90,7 @@ export function LifeCodeScreen({ navigation, route }: Props) {
           <Circle cx={143} cy={143} fill={colors.ink} r={RING_RADIUS} stroke="#3C3153" strokeWidth={20} />
           <Circle cx={143} cy={143} fill="none" r={RING_RADIUS} rotation="-90" stroke={colors.lime} strokeDasharray={RING_CIRCUMFERENCE} strokeDashoffset={RING_CIRCUMFERENCE * (1 - progress)} strokeLinecap="round" strokeWidth={20} origin="143, 143" />
         </Svg>
-        <View style={styles.ringText}><Text style={styles.codeLabel}>Tu código</Text><Text accessibilityLabel={lifeCode ? `Código de vida ${lifeCode.codigo}` : "Código de vida cargando"} style={styles.code}>{lifeCode ? <>{lifeCode.codigo.slice(0, 3)} {lifeCode.codigo.slice(3)}</> : "··· ···"}</Text><Text accessibilityLiveRegion="polite" style={styles.seconds}>{lifeCode ? `${remaining} s` : "Cargando…"}</Text></View>
+        <View style={styles.ringText}><Text style={styles.codeLabel}>Tu código</Text><Text adjustsFontSizeToFit accessibilityLabel={lifeCode ? `Código de vida ${lifeCode.codigo}` : "Código de vida cargando"} minimumFontScale={0.55} numberOfLines={1} style={styles.code}>{lifeCode ? <>{lifeCode.codigo.slice(0, 3)} {lifeCode.codigo.slice(3)}</> : "··· ···"}</Text><Text accessibilityLiveRegion="polite" style={styles.seconds}>{lifeCode ? `${remaining} s` : "Cargando…"}</Text></View>
       </View>
       {error ? <View style={styles.errorState}><Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text><Pressable accessibilityRole="button" onPress={retry} style={({ pressed }) => [styles.retryButton, pressed && styles.retryPressed]}><Text style={styles.retryText}>REINTENTAR</Text></Pressable></View> : null}
       <Text style={styles.turnPhone}>GIRA EL MÓVIL HACIA QUIEN{`\n`}TE HA CAZADO</Text>
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
   ringWrap: { alignItems: "center", height: 286, justifyContent: "center", marginTop: 7, width: 286 },
   ringText: { alignItems: "center", justifyContent: "center", position: "absolute" },
   codeLabel: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 14 },
-  code: { color: colors.white, ...bangers(48), letterSpacing: 1, marginTop: 8 },
+  code: { color: colors.white, ...bangers(48), letterSpacing: 1, marginTop: 8, textAlign: "center", width: 230 },
   seconds: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 14, marginTop: 8 },
   turnPhone: { alignSelf: "stretch", color: colors.white, ...bangers(29), lineHeight: 38, marginTop: "auto", paddingBottom: 42, paddingTop: 4, textAlign: "center", textShadowColor: colors.ink, textShadowOffset: { height: 2, width: 1 }, textShadowRadius: 0 },
   errorState: { alignItems: "center", marginTop: 7, width: "100%" },

@@ -44,6 +44,7 @@ const common = {
   '../utils/gameResult': gameResult,
   '../utils/serverWakeup': serverWakeup,
   '../api/client': client,
+  'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
 };
 const code = 'ABCDEFGH';
 const link = `ghostmark://unirse/${code}`;
