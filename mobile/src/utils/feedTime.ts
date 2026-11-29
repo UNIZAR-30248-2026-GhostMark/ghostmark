@@ -19,7 +19,10 @@ export function feedTime(iso: string, now = new Date()) {
 }
 
 // Nunca dice quién eliminó a quién (criterio 2 de la PBI 7a).
-export function feedText(alias: string | null, tipo: "ELIMINACION" | "ANULACION" = "ELIMINACION") {
+// Abandonos y expulsiones como en el prototipo (R12-87); con la cuenta borrada, «Cuenta eliminada» (R12-68).
+export function feedText(alias: string | null, tipo: "ELIMINACION" | "ANULACION" | "ABANDONO" | "EXPULSION" = "ELIMINACION") {
   if (tipo === "ANULACION") return alias ? `Eliminación de ${alias} anulada` : "Una eliminación fue anulada";
+  if (tipo === "ABANDONO") return `${alias ?? "Cuenta eliminada"} abandonó`;
+  if (tipo === "EXPULSION") return `${alias ?? "Cuenta eliminada"} fue expulsado`;
   return alias ? `${alias} fue eliminado` : "Una cuenta eliminada fue eliminada";
 }

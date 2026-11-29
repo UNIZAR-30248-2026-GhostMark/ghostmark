@@ -32,9 +32,10 @@ export function selectHomeGames(games: GameSummary[]) {
     .map((game, index) => ({ game, index }))
     .sort((left, right) => gameOrder(left.game) - gameOrder(right.game)
       || left.index - right.index);
+  // Una partida en juego que el jugador abandonó o de la que lo expulsaron va con las terminadas (R12-70).
   const featuredGame = orderedGames.find(({ game }) => game.estado === "EN_JUEGO" && !isOutOfGame(game))?.game
     ?? orderedGames.find(({ game }) => game.estado === "EN_INSCRIPCION")?.game
-    ?? orderedGames.find(({ game }) => game.estado === "CERRADA")?.game;
+    ?? orderedGames.find(({ game }) => game.estado === "CERRADA" || isOutOfGame(game))?.game;
   return {
     featuredGame,
     // Las partidas que siguen vivas no deben quedar mezcladas debajo del historial cerrado.
@@ -45,20 +46,22 @@ export function selectHomeGames(games: GameSummary[]) {
 }
 
 function gameOrder(game: GameSummary) {
-  if (isOutOfGame(game)) return 2;
+  if (game.estado === "CERRADA" || isOutOfGame(game)) return 2;
   if (game.estado === "EN_JUEGO") return 0;
   if (game.estado === "EN_INSCRIPCION") return 1;
-  if (game.estado === "CERRADA") return 3;
-  return 4;
+  return 3;
 }
 
-function isOutOfGame(game: GameSummary) {
-  return game.miEstado === "ABANDONADO" || game.miEstado === "EXPULSADO";
+/**
+ * Ya no juega en una partida que sigue en juego. Al cerrarse ve el resultado como todos, y el máster
+ * que juega y abandona sigue siendo máster, así que entra en la pestaña Partida (R12-70, R12-88).
+ */
+export function isOutOfGame(game: GameSummary) {
+  return game.estado === "EN_JUEGO" && !game.soyMaster && (game.miEstado === "ABANDONADO" || game.miEstado === "EXPULSADO");
 }
 
 function gameStatus(game: GameSummary) {
-  if (game.miEstado === "ABANDONADO") return "Abandonaste";
-  if (game.miEstado === "EXPULSADO") return "Expulsado";
+  if (isOutOfGame(game)) return game.miEstado === "EXPULSADO" ? "Te han expulsado" : "Has abandonado";
   return stateLabels[game.estado];
 }
 
@@ -97,8 +100,8 @@ export function HomeScreen({ navigation, route }: Props) {
 
 function Header() { return <View style={styles.header}><View style={[styles.brand, bangersLayout.brand]}><Image accessibilityLabel="GhostMark" source={require("../../assets/ghosts/fantasma-saluda.png")} style={styles.brandGhost} /><Text style={[styles.brandText, bangersLayout.brandText]}>GHOSTMARK</Text></View><View style={styles.notification}><Ionicons color={colors.text} name="notifications-outline" size={22} /></View></View>; }
 function openGame(navigation: Props["navigation"], game: GameSummary) {
-  if (isOutOfGame(game)) return;
-  if (game.estado === "CERRADA") navigation.navigate("GameEnded", { game });
+  if (isOutOfGame(game)) navigation.navigate("OutOfGame", { game });
+  else if (game.estado === "CERRADA") navigation.navigate("GameEnded", { game });
   else if (game.estado === "EN_JUEGO" && game.soyMaster) navigation.navigate("GameTab", { gameId: game.id });
   else if (game.estado === "EN_JUEGO" && game.soyJugador) navigation.navigate("MissionCard", { gameId: game.id });
   else if (game.estado === "EN_JUEGO") navigation.navigate("GameStarted", { game });
@@ -116,8 +119,8 @@ function FeaturedRays() {
   return <Svg pointerEvents="none" preserveAspectRatio="none" style={styles.featuredRays} viewBox="0 0 360 307">{featuredRayEnds.map(([x2, y2], index) => <Line key={index} stroke="rgba(255,255,255,0.42)" strokeWidth={3} x1={278} x2={x2} y1={118} y2={y2} />)}</Svg>;
 }
 
-function FeaturedGame({ game, navigation }: { game: GameSummary; navigation: Props["navigation"] }) { const closedAt = game.resultado?.cerradaEn ?? game.finEn; const out = isOutOfGame(game); return <Pressable accessibilityRole="button" disabled={out} onPress={() => openGame(navigation, game)} style={({ pressed }) => [styles.featured, out && styles.gameOut, pressed && styles.pressed]}><FeaturedRays /><View style={styles.state}><Text style={styles.stateText}>{gameStatus(game)}</Text></View><Image accessibilityLabel="Fantasma de la partida" source={require("../../assets/ghosts/fantasma-picaro.png")} style={styles.featuredGhost} /><Text style={styles.featuredTitle}>{game.nombre.toUpperCase()}</Text><Text style={styles.ends}>{out ? "Ya no participas en esta partida" : game.estado === "CERRADA" ? `Cerrada el ${formatGameDate(closedAt)}` : `Hasta el ${formatGameDate(game.finEn)}`}</Text>{game.estado === "EN_JUEGO" && game.soyJugador && !out ? <View style={styles.missionButton}><Text style={[styles.missionText, bangersLayout.buttonText]}>VER MISIÓN</Text></View> : null}</Pressable>; }
-function OtherGame({ game, navigation }: { game: GameSummary; navigation: Props["navigation"] }) { const out = isOutOfGame(game); return <Pressable accessibilityRole="button" disabled={out} onPress={() => openGame(navigation, game)} style={({ pressed }) => [styles.otherCard, (game.estado === "CERRADA" || out) && styles.closedCard, pressed && styles.pressed]}><View><Text style={styles.otherName}>{game.nombre}</Text><Text style={styles.otherInfo}>{out ? gameStatus(game) : game.estado === "EN_INSCRIPCION" ? `Inscripción · empieza ${formatGameDate(game.inicioEn)}` : game.estado === "CERRADA" ? `Cerrada · ${resultLabel(game)}` : gameStatus(game)}</Text></View>{out ? null : <Ionicons color={colors.ink} name="chevron-forward" size={24} />}</Pressable>; }
+function FeaturedGame({ game, navigation }: { game: GameSummary; navigation: Props["navigation"] }) { const closedAt = game.resultado?.cerradaEn ?? game.finEn; const out = isOutOfGame(game); return <Pressable accessibilityRole="button" onPress={() => openGame(navigation, game)} style={({ pressed }) => [styles.featured, out && styles.gameOut, pressed && styles.pressed]}><FeaturedRays /><View style={styles.state}><Text style={styles.stateText}>{gameStatus(game)}</Text></View><Image accessibilityLabel="Fantasma de la partida" source={require("../../assets/ghosts/fantasma-picaro.png")} style={styles.featuredGhost} /><Text style={styles.featuredTitle}>{game.nombre.toUpperCase()}</Text><Text style={styles.ends}>{out ? "Ya no participas en esta partida" : game.estado === "CERRADA" ? `Cerrada el ${formatGameDate(closedAt)}` : `Hasta el ${formatGameDate(game.finEn)}`}</Text>{game.estado === "EN_JUEGO" && game.soyJugador && !out ? <View style={styles.missionButton}><Text style={[styles.missionText, bangersLayout.buttonText]}>VER MISIÓN</Text></View> : null}</Pressable>; }
+function OtherGame({ game, navigation }: { game: GameSummary; navigation: Props["navigation"] }) { const out = isOutOfGame(game); return <Pressable accessibilityRole="button" onPress={() => openGame(navigation, game)} style={({ pressed }) => [styles.otherCard, (game.estado === "CERRADA" || out) && styles.closedCard, pressed && styles.pressed]}><View><Text style={styles.otherName}>{game.nombre}</Text><Text style={styles.otherInfo}>{out ? gameStatus(game) : game.estado === "EN_INSCRIPCION" ? `Inscripción · empieza ${formatGameDate(game.inicioEn)}` : game.estado === "CERRADA" ? `Cerrada · ${resultLabel(game)}` : gameStatus(game)}</Text></View><Ionicons color={colors.ink} name="chevron-forward" size={24} /></Pressable>; }
 function resultLabel(game: GameSummary) { return game.resultado ? resultSentence(game.resultado) : "Resultado disponible"; }
 function EmptyGames() { return <View style={styles.emptyCard}><Image accessibilityLabel="Fantasma esperando partidas" source={require("../../assets/ghosts/fantasma-pensativo.png")} style={styles.emptyGhost} /><Text style={styles.emptyTitle}>TODAVÍA NO HAY PARTIDAS</Text><Text style={styles.emptyText}>Cuando crees una partida o te unas a una, aparecerá aquí.</Text></View>; }
 function LoadingGames({ showServerWakeupNotice }: { showServerWakeupNotice: boolean }) { return <View style={styles.loadingCard}><ActivityIndicator accessibilityLabel="Cargando partidas" color={colors.lime} size="large" /><Text style={styles.loadingText}>CARGANDO TUS PARTIDAS…</Text>{showServerWakeupNotice ? <Text accessibilityLiveRegion="polite" style={styles.loadingHint}>{serverWakeupMessage}</Text> : null}</View>; }

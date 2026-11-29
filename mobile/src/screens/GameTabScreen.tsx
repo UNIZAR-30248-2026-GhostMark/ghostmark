@@ -86,9 +86,10 @@ export function GameTabScreen({ navigation, route }: Props) {
       await abandonGame(route.params.gameId);
       navigation.reset({ index: 0, routes: [{ name: "Home" }] });
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "No hemos podido abandonar la partida. Inténtalo de nuevo.");
+      setError(leaveErrorMessage(requestError, "No hemos podido abandonar la partida. Inténtalo de nuevo.", true));
     } finally {
       setIsLeaving(false);
+      setConfirmingAbandon(false);
     }
   }
 
@@ -98,18 +99,18 @@ export function GameTabScreen({ navigation, route }: Props) {
     setIsExpelling(true);
     try {
       await expelPlayer(route.params.gameId, playerToExpel.id);
-      setPlayerToExpel(undefined);
       setAttempt((value) => value + 1);
     } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "No hemos podido expulsar al jugador. Inténtalo de nuevo.");
+      setError(leaveErrorMessage(requestError, "No hemos podido expulsar al jugador. Inténtalo de nuevo.", false));
     } finally {
       setIsExpelling(false);
+      setPlayerToExpel(undefined);
     }
   }
 
   const currentAlias = getCurrentAccount()?.alias;
   const dialog = playerToExpel
-    ? { confirmDisabled: isExpelling, confirmLabel: isExpelling ? "EXPULSANDO…" : "Expulsar", destructive: true, message: `Expulsarás a ${playerToExpel.alias ?? "este jugador"}. Su cazador heredará su objetivo y su misión.`, onCancel: () => setPlayerToExpel(undefined), onConfirm: () => { void expelSelectedPlayer(); }, title: "¿Expulsar jugador?", visible: true }
+    ? { confirmDisabled: isExpelling, confirmLabel: isExpelling ? "EXPULSANDO…" : "Expulsar", destructive: true, message: "No se puede deshacer. Su cazador heredará su objetivo y su misión.", onCancel: () => setPlayerToExpel(undefined), onConfirm: () => { void expelSelectedPlayer(); }, title: `¿Expulsar a ${playerToExpel.alias ?? "este jugador"}?`, visible: true }
     : confirmingAbandon
       ? { confirmDisabled: isLeaving, confirmLabel: isLeaving ? "ABANDONANDO…" : "Abandonar", destructive: true, message: "Saldrás de esta partida y tu cazador heredará tu objetivo. No cuenta como una eliminación.", onCancel: () => setConfirmingAbandon(false), onConfirm: () => { void leaveGame(); }, title: "¿Abandonar la partida?", visible: true }
       : { confirmLabel: "Cerrar", destructive: true, message: "Termina para todos y no se puede deshacer.", onCancel: () => setConfirmingClose(false), onConfirm: () => { setConfirmingClose(false); void finishGame(); }, title: "¿Cerrar la partida?", visible: confirmingClose };
@@ -119,7 +120,7 @@ export function GameTabScreen({ navigation, route }: Props) {
       <Tabs game={game} navigation={navigation} />
       {error ? <View style={styles.errorState}><Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text><PrimaryButton onPress={() => setAttempt((value) => value + 1)}>REINTENTAR</PrimaryButton></View>
         : !game || !players ? <View style={styles.loading}><ActivityIndicator color={colors.lime} size="large" /><Text style={styles.loadingText}>CARGANDO PARTIDA…</Text></View>
-          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel navigation={navigation} zones={zones ?? []} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{orderPlayers(players).map((player) => <PlayerRow canExpel={game.soyMaster && player.estado === "VIVO" && !player.esMaster} currentAlias={currentAlias} disabled={isExpelling} key={player.id} onExpel={() => setPlayerToExpel(player)} player={player} />)}</View></>}
+          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel navigation={navigation} zones={zones ?? []} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{orderPlayers(players).map((player) => <PlayerRow canExpel={game.soyMaster && !player.esMaster && (player.estado === "VIVO" || player.estado === "ELIMINADO")} currentAlias={currentAlias} disabled={isExpelling} key={player.id} onExpel={() => setPlayerToExpel(player)} player={player} />)}</View></>}
     </ScrollView>
     {game ? <Actions canAbandon={game.soyJugador} gameId={game.id} hasDisputes={hasDisputes} isClosing={isClosing} isLeaving={isLeaving} isMaster={game.soyMaster} navigation={navigation} onAbandon={() => setConfirmingAbandon(true)} onClose={confirmFinish} /> : null}
     <ConfirmDialog {...dialog} />
@@ -152,6 +153,15 @@ function TaskCard({ color, label, number = 0 }: { color: "white" | "lavender" | 
 function ZonesPanel({ navigation, zones }: { navigation: Props["navigation"]; zones: SafeZone[] }) {
   if (!zones.length) return null;
   return <View><View style={styles.zonesHeading}><Text style={styles.sectionTitle}>ZONAS SEGURAS</Text><Text style={styles.zoneCount}>{zones.length} {zones.length === 1 ? "zona" : "zonas"}</Text></View><View style={styles.mapPreview}><MapZones height={194} interactive={false} zones={zones} /><Pressable accessibilityHint="Abre el mapa a pantalla completa" accessibilityLabel="Ver mapa de zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("SafeZonesMap", { zones })} style={styles.mapTapTarget}><View pointerEvents="none" style={styles.mapPreviewHint}><Text style={styles.mapPreviewText}>VER MAPA</Text></View></Pressable></View><View style={styles.zoneNote}><Text style={styles.zoneShield}>⌾</Text><Text style={styles.zoneNoteText}>No se elimina dentro de una zona. Nadie ve dónde estás.</Text></View></View>;
+}
+
+/** El último vivo no puede irse: la partida se cierra sola al vencer el plazo de disputa (R12-77). */
+export function leaveErrorMessage(requestError: unknown, fallback: string, self: boolean) {
+  if (!(requestError instanceof ApiError)) return fallback;
+  if (requestError.code === "ULTIMO_VIVO") return self ? "Eres el único vivo: la partida se cierra sola en unos minutos." : "Es el único vivo: la partida se cierra sola en unos minutos.";
+  if (requestError.code === "JUGADOR_FUERA") return self ? "Ya no estás en esta partida." : "Ese jugador ya no está en la partida.";
+  if (requestError.code === "PARTIDA_NO_EN_JUEGO") return "La partida ya no está en juego.";
+  return requestError.message;
 }
 
 export function orderPlayers(players: Player[]) {

@@ -19,6 +19,7 @@ export type RootStackParamList = {
   GameTab: { gameId: string };
   SafeZonesMap: { zones: import("./game").SafeZone[] };
   GameEnded: { game: import("./game").GameSummary };
+  OutOfGame: { game: Pick<import("./game").GameSummary, "nombre" | "miEstado"> };
   GameCancelled: { game: Pick<import("./game").GameSummary, "nombre" | "numInscritos"> & Partial<Pick<import("./game").GameSummary, "motivoCancelacion">> };
   MissionCard: { gameId: string; revealOnce?: boolean };
   Caught: { gameId: string; disputarHasta?: string | null };

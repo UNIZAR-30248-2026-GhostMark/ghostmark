@@ -76,6 +76,9 @@ test('la hora del feed sigue f-feed: ahora, minutos, horas, ayer y fecha', () =>
 test('el texto del feed nombra solo al eliminado y cubre la cuenta borrada (R11-28)', () => {
   assert.equal(feedText('Pablo'), 'Pablo fue eliminado');
   assert.equal(feedText(null), 'Una cuenta eliminada fue eliminada');
+  assert.equal(feedText('Lucía', 'ABANDONO'), 'Lucía abandonó');
+  assert.equal(feedText('Dani', 'EXPULSION'), 'Dani fue expulsado');
+  assert.equal(feedText(null, 'ABANDONO'), 'Cuenta eliminada abandonó', 'cuenta borrada en juego (R12-68)');
 });
 
 // ---------- utils/caughtSeen ----------

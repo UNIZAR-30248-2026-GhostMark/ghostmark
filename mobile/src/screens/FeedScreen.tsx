@@ -13,6 +13,7 @@ import type { RootStackParamList } from "../types/navigation";
 import { feedText, feedTime } from "../utils/feedTime";
 
 type Props = NativeStackScreenProps<RootStackParamList, "Feed">;
+
 export function FeedScreen({ navigation, route }: Props) {
   const { gameId, isPlayer } = route.params;
   const [entries, setEntries] = useState<FeedEntry[]>();
@@ -59,7 +60,7 @@ export function FeedScreen({ navigation, route }: Props) {
         {entries.map((entry, index) => <View key={`${entry.ocurridoEn}-${index}`} style={[styles.entry, entry.tipo === "ANULACION" && styles.annulmentEntry, (entry.tipo === "ABANDONO" || entry.tipo === "EXPULSION") && styles.neutralEntry]}>
           <Image source={feedGhost(entry.tipo)} style={styles.entryGhost} />
           <View style={styles.entryText}>
-            <Text numberOfLines={2} style={[styles.entryTitle, (entry.tipo === "ABANDONO" || entry.tipo === "EXPULSION") && styles.neutralText]}>{entry.tipo === "ABANDONO" ? `${entry.alias} abandonó` : entry.tipo === "EXPULSION" ? `${entry.alias} fue expulsado` : feedText(entry.alias, entry.tipo)}</Text>
+            <Text numberOfLines={2} style={[styles.entryTitle, (entry.tipo === "ABANDONO" || entry.tipo === "EXPULSION") && styles.neutralText]}>{feedText(entry.alias, entry.tipo)}</Text>
             <Text style={[styles.entryTime, (entry.tipo === "ABANDONO" || entry.tipo === "EXPULSION") && styles.neutralText]}>{feedTime(entry.ocurridoEn, now)}{entry.tipo === "ANULACION" ? " · vuelve al juego" : ""}</Text>
           </View>
         </View>)}
