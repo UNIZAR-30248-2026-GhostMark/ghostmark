@@ -10,7 +10,7 @@ const LAST_MINUTE = 21 * 60;
 export class IcsScheduleError extends Error {}
 
 /** Convierte eventos recurrentes semanales de un ICS a la rejilla local de GhostMark. */
-export function importIcsSchedule(source: string): Schedule {
+export function importIcsSchedule(source: string, now: Date = new Date()): Schedule {
   const unfolded = source.replace(/\r?\n[ \t]/g, "");
   if (!/BEGIN:VCALENDAR/i.test(unfolded) || !/END:VCALENDAR/i.test(unfolded)) {
     throw new IcsScheduleError("El fichero no es un calendario .ics válido.");
@@ -22,7 +22,7 @@ export function importIcsSchedule(source: string): Schedule {
   const selected = new Set<string>();
   let weeklyEvents = 0;
   for (const event of events) {
-    const parsed = parseWeeklyEvent(event);
+    const parsed = parseWeeklyEvent(event, now);
     if (!parsed) continue;
     weeklyEvents += 1;
     addEventSlots(parsed, selected);
@@ -42,7 +42,7 @@ export function importIcsSchedule(source: string): Schedule {
   };
 }
 
-function parseWeeklyEvent(event: string): CalendarEvent | undefined {
+function parseWeeklyEvent(event: string, now: Date): CalendarEvent | undefined {
   const startValue = propertyValue(event, "DTSTART");
   const endValue = propertyValue(event, "DTEND");
   const recurrence = propertyValue(event, "RRULE");
@@ -51,6 +51,10 @@ function parseWeeklyEvent(event: string): CalendarEvent | undefined {
   const start = parseIcsDate(startValue);
   const end = parseIcsDate(endValue);
   if (!start || !end || end.getTime() <= start.getTime()) return undefined;
+  // Una asignatura de un cuatrimestre ya terminado no entra en la rejilla (R12-64).
+  const until = recurrence.match(/(?:^|;)UNTIL=([^;]+)/i)?.[1];
+  const untilDate = until ? parseIcsDate(/T/i.test(until) ? until : `${until}T235959`) : undefined;
+  if (untilDate && untilDate.getTime() < now.getTime()) return undefined;
 
   const byDay = recurrence.match(/(?:^|;)BYDAY=([^;]+)/i)?.[1];
   const weekdays = (byDay ? byDay.split(",") : [toIcsWeekday(start)])
@@ -82,7 +86,8 @@ function toIcsWeekday(date: Date) {
 function addEventSlots(event: CalendarEvent, selected: Set<string>) {
   const startsAt = event.start.getHours() * 60 + event.start.getMinutes();
   const endsAt = event.end.getHours() * 60 + event.end.getMinutes();
-  const first = Math.max(FIRST_MINUTE, Math.ceil(startsAt / SLOT_MINUTES) * SLOT_MINUTES);
+  // Se marca toda franja que toque la clase: 9:15-10:45 ocupa de 9:00 a 11:00 (R12-63).
+  const first = Math.max(FIRST_MINUTE, Math.floor(startsAt / SLOT_MINUTES) * SLOT_MINUTES);
   const last = Math.min(LAST_MINUTE, Math.ceil(endsAt / SLOT_MINUTES) * SLOT_MINUTES);
   for (const day of event.weekdays) {
     for (let minute = first; minute < last; minute += SLOT_MINUTES) selected.add(`${day}-${minute}`);

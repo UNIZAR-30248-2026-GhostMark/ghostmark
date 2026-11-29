@@ -40,8 +40,26 @@ test('acepta el formato CRLF y TZID de un exportador de calendario habitual', ()
 });
 
 test('rechaza un fichero que no es ICS o que no contiene clases semanales válidas', () => {
-  assert.throws(() => importIcsSchedule('no es un calendario'), IcsScheduleError);
+  assert.throws(() => importIcsSchedule('no es un calendario'), { message: 'El fichero no es un calendario .ics válido.' });
+  assert.throws(() => importIcsSchedule(weeklyEvent()), { message: 'El fichero no es un calendario .ics válido.' }, 'un evento suelto sin VCALENDAR no vale');
+  assert.throws(() => importIcsSchedule(calendar('BEGIN:VEVENT\nDTSTART:20261207T090000\nDTEND:20261207T100000\nRRULE:FREQ=DAILY\nEND:VEVENT')), IcsScheduleError, 'solo cuentan las series semanales');
   assert.throws(() => importIcsSchedule(calendar('BEGIN:VEVENT\nDTSTART:20261207T090000\nDTEND:20261207T100000\nEND:VEVENT')), IcsScheduleError);
+});
+
+test('marca toda franja de media hora que toque la clase (R12-63)', () => {
+  const result = importIcsSchedule(calendar('BEGIN:VEVENT\nDTSTART:20261207T091500\nDTEND:20261207T104500\nRRULE:FREQ=WEEKLY;BYDAY=MO\nEND:VEVENT'));
+  assert.deepEqual(result.franjas.map((slot) => slot.horaInicio), ['09:00', '09:30', '10:00', '10:30']);
+});
+
+test('no importa las asignaturas cuya serie ya terminó (R12-64)', () => {
+  const ended = 'BEGIN:VEVENT\nDTSTART:20260914T090000\nDTEND:20260914T100000\nRRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20270120T225959Z\nEND:VEVENT';
+  const current = 'BEGIN:VEVENT\nDTSTART:20270201T160000\nDTEND:20270201T170000\nRRULE:FREQ=WEEKLY;BYDAY=TU;UNTIL=20270530\nEND:VEVENT';
+  const february = new Date(Date.UTC(2027, 1, 10, 12));
+  assert.deepEqual(importIcsSchedule(calendar(`${ended}\n${current}`), february).franjas, [
+    { dia: 2, horaInicio: '16:00' }, { dia: 2, horaInicio: '16:30' },
+  ]);
+  assert.throws(() => importIcsSchedule(calendar(ended), february), IcsScheduleError, 'si solo hay asignaturas terminadas, error y la rejilla no cambia');
+  assert.equal(importIcsSchedule(calendar(ended), new Date(Date.UTC(2026, 10, 30, 12))).franjas.length, 2, 'antes del fin sí se importa');
 });
 
 test('la pantalla de horario ofrece importar ICS antes de guardar en todos los flujos', () => {
