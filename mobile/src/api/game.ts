@@ -1,5 +1,5 @@
 import { request } from "./client";
-import type { AiMission, AiMissionStatus, Dispute, DisputeType, Game, GameConfiguration, GameSummary, MissionBatch, MissionType, PublicGame, SafeZone } from "../types/game";
+import type { AiMission, AiMissionStatus, Dispute, DisputeType, Game, GameConfiguration, GameSummary, MissionBatch, MissionType, PublicGame, Report, ReportType, SafeZone } from "../types/game";
 import type { ZoneResult } from "../utils/zoneCheck";
 
 export type GameInvitation = {
@@ -135,4 +135,17 @@ export function getSafeZones(gameId: string) {
 
 export function saveSafeZones(gameId: string, zonas: SafeZone[]) {
   return request<{ zonas: SafeZone[] }>(`/api/v1/partidas/${encodeURIComponent(gameId)}/zonas`, { body: { zonas }, method: "PUT" });
+}
+
+// 12b: reportar la propia misión o a otro jugador; el máster ve la lista y la marca como vista.
+export function sendReport(gameId: string, tipo: ReportType, texto: string, inscripcionId?: string) {
+  return request<Report>(`/api/v1/partidas/${encodeURIComponent(gameId)}/reportes`, { body: tipo === "JUGADOR" ? { tipo, inscripcionId, texto } : { tipo, texto }, method: "POST" });
+}
+
+export function getReports(gameId: string) {
+  return request<Report[]>(`/api/v1/partidas/${encodeURIComponent(gameId)}/reportes`);
+}
+
+export function markReportsSeen(gameId: string) {
+  return request<void>(`/api/v1/partidas/${encodeURIComponent(gameId)}/reportes/vistos`, { method: "POST" });
 }

@@ -262,7 +262,7 @@ async function mountNavigator({ initialURL = null, signedIn = true, consentRoute
       notificationDestination: () => ({ screen: 'Home' }),
     },
   };
-  for (const screen of ['ApiStatus', 'AvailabilityConsent', 'CreateGameData', 'CreateGameRules', 'CreateGameMissions', 'CreateGameZones', 'ReviewAiMissions', 'GameInvitation', 'GameNorms', 'WaitingRoom', 'GameStarted', 'MissionCard', 'LifeCode', 'Eliminate', 'EliminationSuccess', 'GameCancelled', 'OutOfGame', 'ShareGame', 'ScanInvitation', 'Home', 'Friends', 'InvitationDetail', 'LocationConsent', 'Profile', 'SignIn', 'Schedule', 'Welcome', 'GameTab', 'SafeZonesMap', 'GameEnded', 'Caught', 'OpenDispute', 'Dispute', 'DisputeList', 'Feed']) {
+  for (const screen of ['ApiStatus', 'AvailabilityConsent', 'CreateGameData', 'CreateGameRules', 'CreateGameMissions', 'CreateGameZones', 'ReviewAiMissions', 'GameInvitation', 'GameNorms', 'WaitingRoom', 'GameStarted', 'MissionCard', 'LifeCode', 'Eliminate', 'EliminationSuccess', 'GameCancelled', 'OutOfGame', 'ShareGame', 'ScanInvitation', 'Home', 'Friends', 'InvitationDetail', 'LocationConsent', 'Profile', 'SignIn', 'Schedule', 'Welcome', 'GameTab', 'SafeZonesMap', 'GameEnded', 'Caught', 'OpenDispute', 'Dispute', 'DisputeList', 'Feed', 'Report', 'ReportList']) {
     imports[`../screens/${screen}Screen`] = { [`${screen}Screen`]: () => null };
   }
   const { RootNavigator } = load('navigation/RootNavigator.tsx', imports);
