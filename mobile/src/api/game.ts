@@ -23,7 +23,7 @@ export type LifeCode = {
 };
 
 export type FeedEntry = {
-  tipo: "ELIMINACION" | "ANULACION";
+  tipo: "ELIMINACION" | "ANULACION" | "ABANDONO" | "EXPULSION";
   alias: string | null;
   ocurridoEn: string;
 };
@@ -51,6 +51,14 @@ export function startGame(gameId: string) {
 
 export function closeGame(gameId: string) {
   return request<GameSummary>(`/api/v1/partidas/${encodeURIComponent(gameId)}/cierre`, { method: "POST" });
+}
+
+export function abandonGame(gameId: string) {
+  return request<void>(`/api/v1/partidas/${encodeURIComponent(gameId)}/abandono`, { method: "POST" });
+}
+
+export function expelPlayer(gameId: string, inscriptionId: string) {
+  return request<void>(`/api/v1/partidas/${encodeURIComponent(gameId)}/expulsiones`, { body: { inscripcionId: inscriptionId }, method: "POST" });
 }
 
 export function getGameByCode(code: string) {

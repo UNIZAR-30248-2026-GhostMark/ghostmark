@@ -4,7 +4,7 @@ import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View
 
 import { ApiError } from "../api/client";
 import { getCurrentAccount } from "../api/auth";
-import { closeGame, getDisputes, getMyGames, getSafeZones } from "../api/game";
+import { abandonGame, closeGame, expelPlayer, getDisputes, getMyGames, getSafeZones } from "../api/game";
 import { MapZones } from "../components/MapZones";
 import { getPlayers } from "../api/inscription";
 import { ConfirmDialog } from "../components/ConfirmDialog";
@@ -26,6 +26,8 @@ export function GameTabScreen({ navigation, route }: Props) {
   const [isClosing, setIsClosing] = useState(false);
   const [hasDisputes, setHasDisputes] = useState(false);
   const [zones, setZones] = useState<SafeZone[]>();
+  const [isLeaving, setIsLeaving] = useState(false);
+  const [isExpelling, setIsExpelling] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -55,6 +57,8 @@ export function GameTabScreen({ navigation, route }: Props) {
   }, [attempt, navigation, route.params.gameId]);
 
   const [confirmingClose, setConfirmingClose] = useState(false);
+  const [confirmingAbandon, setConfirmingAbandon] = useState(false);
+  const [playerToExpel, setPlayerToExpel] = useState<Player>();
 
   function confirmFinish() {
     // Cerrar no se puede deshacer y termina la partida para todos (R11-24).
@@ -74,15 +78,51 @@ export function GameTabScreen({ navigation, route }: Props) {
     }
   }
 
+  async function leaveGame() {
+    if (isLeaving) return;
+    setError(undefined);
+    setIsLeaving(true);
+    try {
+      await abandonGame(route.params.gameId);
+      navigation.reset({ index: 0, routes: [{ name: "Home" }] });
+    } catch (requestError) {
+      setError(requestError instanceof ApiError ? requestError.message : "No hemos podido abandonar la partida. Inténtalo de nuevo.");
+    } finally {
+      setIsLeaving(false);
+    }
+  }
+
+  async function expelSelectedPlayer() {
+    if (!playerToExpel || isExpelling) return;
+    setError(undefined);
+    setIsExpelling(true);
+    try {
+      await expelPlayer(route.params.gameId, playerToExpel.id);
+      setPlayerToExpel(undefined);
+      setAttempt((value) => value + 1);
+    } catch (requestError) {
+      setError(requestError instanceof ApiError ? requestError.message : "No hemos podido expulsar al jugador. Inténtalo de nuevo.");
+    } finally {
+      setIsExpelling(false);
+    }
+  }
+
+  const currentAlias = getCurrentAccount()?.alias;
+  const dialog = playerToExpel
+    ? { confirmDisabled: isExpelling, confirmLabel: isExpelling ? "EXPULSANDO…" : "Expulsar", destructive: true, message: `Expulsarás a ${playerToExpel.alias ?? "este jugador"}. Su cazador heredará su objetivo y su misión.`, onCancel: () => setPlayerToExpel(undefined), onConfirm: () => { void expelSelectedPlayer(); }, title: "¿Expulsar jugador?", visible: true }
+    : confirmingAbandon
+      ? { confirmDisabled: isLeaving, confirmLabel: isLeaving ? "ABANDONANDO…" : "Abandonar", destructive: true, message: "Saldrás de esta partida y tu cazador heredará tu objetivo. No cuenta como una eliminación.", onCancel: () => setConfirmingAbandon(false), onConfirm: () => { void leaveGame(); }, title: "¿Abandonar la partida?", visible: true }
+      : { confirmLabel: "Cerrar", destructive: true, message: "Termina para todos y no se puede deshacer.", onCancel: () => setConfirmingClose(false), onConfirm: () => { setConfirmingClose(false); void finishGame(); }, title: "¿Cerrar la partida?", visible: confirmingClose };
+
   return <Screen padded={false}><View style={styles.screen}>
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Tabs game={game} navigation={navigation} />
       {error ? <View style={styles.errorState}><Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text><PrimaryButton onPress={() => setAttempt((value) => value + 1)}>REINTENTAR</PrimaryButton></View>
         : !game || !players ? <View style={styles.loading}><ActivityIndicator color={colors.lime} size="large" /><Text style={styles.loadingText}>CARGANDO PARTIDA…</Text></View>
-          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel navigation={navigation} zones={zones ?? []} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{players.map((player) => <PlayerRow currentAlias={getCurrentAccount()?.alias} key={player.id} player={player} />)}</View></>}
+          : <>{game.soyMaster ? <MasterTasks disputes={game.disputasPorArbitrar ?? 0} /> : null}<ZonesPanel navigation={navigation} zones={zones ?? []} /><View style={styles.playersHeading}><Text style={styles.sectionTitle}>JUGADORES</Text>{players.every((player) => player.estado) ? <Text style={styles.count}>{players.filter((player) => player.estado === "VIVO").length} vivos de {players.length}</Text> : null}</View><View style={styles.players}>{orderPlayers(players).map((player) => <PlayerRow canExpel={game.soyMaster && player.estado === "VIVO" && !player.esMaster} currentAlias={currentAlias} disabled={isExpelling} key={player.id} onExpel={() => setPlayerToExpel(player)} player={player} />)}</View></>}
     </ScrollView>
-    {game ? <Actions gameId={game.id} hasDisputes={hasDisputes} isClosing={isClosing} isMaster={game.soyMaster} navigation={navigation} onClose={confirmFinish} /> : null}
-    <ConfirmDialog confirmLabel="Cerrar" destructive message="Termina para todos y no se puede deshacer." onCancel={() => setConfirmingClose(false)} onConfirm={() => { setConfirmingClose(false); void finishGame(); }} title="¿Cerrar la partida?" visible={confirmingClose} />
+    {game ? <Actions canAbandon={game.soyJugador} gameId={game.id} hasDisputes={hasDisputes} isClosing={isClosing} isLeaving={isLeaving} isMaster={game.soyMaster} navigation={navigation} onAbandon={() => setConfirmingAbandon(true)} onClose={confirmFinish} /> : null}
+    <ConfirmDialog {...dialog} />
   </View></Screen>;
 }
 
@@ -114,23 +154,28 @@ function ZonesPanel({ navigation, zones }: { navigation: Props["navigation"]; zo
   return <View><View style={styles.zonesHeading}><Text style={styles.sectionTitle}>ZONAS SEGURAS</Text><Text style={styles.zoneCount}>{zones.length} {zones.length === 1 ? "zona" : "zonas"}</Text></View><View style={styles.mapPreview}><MapZones height={194} interactive={false} zones={zones} /><Pressable accessibilityHint="Abre el mapa a pantalla completa" accessibilityLabel="Ver mapa de zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("SafeZonesMap", { zones })} style={styles.mapTapTarget}><View pointerEvents="none" style={styles.mapPreviewHint}><Text style={styles.mapPreviewText}>VER MAPA</Text></View></Pressable></View><View style={styles.zoneNote}><Text style={styles.zoneShield}>⌾</Text><Text style={styles.zoneNoteText}>No se elimina dentro de una zona. Nadie ve dónde estás.</Text></View></View>;
 }
 
-function PlayerRow({ currentAlias, player }: { currentAlias?: string; player: Player }) {
-  // Sin estado (el servidor aún no lo manda) no se pinta: no se sabe si está vivo.
-  const state = player.estado;
-  const inactive = state === "ELIMINADO";
-  const isCurrentPlayer = player.alias !== null && player.alias === currentAlias;
-  return <View style={[styles.playerRow, inactive && styles.playerInactive]}><Image source={require("../../assets/ghosts/fantasma-saluda.png")} style={[styles.playerGhost, inactive && styles.playerGhostInactive]} /><Text numberOfLines={1} style={styles.playerName}>{player.alias ?? "Cuenta eliminada"}{isCurrentPlayer ? " (tú)" : ""}{player.esMaster ? " (máster)" : ""}</Text>{state ? <Text style={[styles.playerState, state === "VIVO" ? styles.playerAlive : styles.playerEliminated]}>{state}</Text> : null}</View>;
+export function orderPlayers(players: Player[]) {
+  return [...players].sort((left, right) => Number(left.estado !== "VIVO") - Number(right.estado !== "VIVO"));
 }
 
-function Actions({ gameId, hasDisputes, isClosing, isMaster, navigation, onClose }: { gameId: string; hasDisputes: boolean; isClosing: boolean; isMaster: boolean; navigation: Props["navigation"]; onClose: () => void }) {
-  return <View style={styles.footer}>{(isMaster || hasDisputes) ? <Pressable accessibilityLabel="Ver disputas" accessibilityRole="button" onPress={() => navigation.navigate("DisputeList", { gameId })} style={({ pressed }) => [styles.disputesButton, pressed && styles.pressed]}><Text style={styles.disputesText}>VER DISPUTAS</Text></Pressable> : null}<View style={styles.actionRow}><Pressable accessibilityLabel="Reportar" accessibilityRole="button" disabled style={styles.reportButton}><Text style={styles.reportText}>REPORTAR</Text></Pressable><Pressable accessibilityLabel="Abandonar" accessibilityRole="button" disabled style={styles.abandonButton}><Text style={styles.abandonText}>ABANDONAR</Text></Pressable>{isMaster ? <Pressable accessibilityLabel="Cerrar partida" accessibilityRole="button" disabled={isClosing} onPress={onClose} style={({ pressed }) => [styles.closeButton, (pressed || isClosing) && styles.pressed]}><Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={styles.closeText}>{isClosing ? "CERRANDO…" : "CERRAR PARTIDA"}</Text></Pressable> : null}</View></View>;
+function PlayerRow({ canExpel, currentAlias, disabled, onExpel, player }: { canExpel: boolean; currentAlias?: string; disabled: boolean; onExpel: () => void; player: Player }) {
+  // Sin estado (el servidor aún no lo manda) no se pinta: no se sabe si está vivo.
+  const state = player.estado;
+  const inactive = state !== "VIVO";
+  const isCurrentPlayer = player.alias !== null && player.alias === currentAlias;
+  const stateLabel = state === "ABANDONADO" ? "ABANDONÓ" : state;
+  return <View style={[styles.playerRow, inactive && styles.playerInactive]}><Image source={require("../../assets/ghosts/fantasma-saluda.png")} style={[styles.playerGhost, inactive && styles.playerGhostInactive]} /><Text numberOfLines={1} style={[styles.playerName, canExpel && styles.playerNameWithExpel]}>{player.alias ?? "Cuenta eliminada"}{isCurrentPlayer ? " (tú)" : ""}{player.esMaster ? " (máster)" : ""}</Text>{canExpel ? <Pressable accessibilityLabel={`Expulsar a ${player.alias ?? "jugador"}`} accessibilityRole="button" disabled={disabled} onPress={onExpel} style={({ pressed }) => [styles.expelButton, disabled && styles.disabled, pressed && styles.pressed]}><Text adjustsFontSizeToFit minimumFontScale={0.72} numberOfLines={1} style={styles.expelText}>EXPULSAR</Text></Pressable> : null}{state ? <Text style={[styles.playerState, state === "VIVO" ? styles.playerAlive : state === "ELIMINADO" ? styles.playerEliminated : styles.playerInactiveState]}>{stateLabel}</Text> : null}</View>;
+}
+
+function Actions({ canAbandon, gameId, hasDisputes, isClosing, isLeaving, isMaster, navigation, onAbandon, onClose }: { canAbandon: boolean; gameId: string; hasDisputes: boolean; isClosing: boolean; isLeaving: boolean; isMaster: boolean; navigation: Props["navigation"]; onAbandon: () => void; onClose: () => void }) {
+  return <View style={styles.footer}>{(isMaster || hasDisputes) ? <Pressable accessibilityLabel="Ver disputas" accessibilityRole="button" onPress={() => navigation.navigate("DisputeList", { gameId })} style={({ pressed }) => [styles.disputesButton, pressed && styles.pressed]}><Text style={styles.disputesText}>VER DISPUTAS</Text></Pressable> : null}<View style={styles.actionRow}><Pressable accessibilityLabel="Reportar" accessibilityRole="button" disabled style={styles.reportButton}><Text style={styles.reportText}>REPORTAR</Text></Pressable><Pressable accessibilityLabel="Abandonar" accessibilityRole="button" disabled={!canAbandon || isLeaving} onPress={onAbandon} style={({ pressed }) => [styles.abandonButton, (!canAbandon || isLeaving) && styles.disabled, pressed && styles.pressed]}><Text style={styles.abandonText}>{isLeaving ? "ABANDONANDO…" : "ABANDONAR"}</Text></Pressable>{isMaster ? <Pressable accessibilityLabel="Cerrar partida" accessibilityRole="button" disabled={isClosing} onPress={onClose} style={({ pressed }) => [styles.closeButton, (pressed || isClosing) && styles.pressed]}><Text adjustsFontSizeToFit minimumFontScale={0.7} numberOfLines={1} style={styles.closeText}>{isClosing ? "CERRANDO…" : "CERRAR PARTIDA"}</Text></Pressable> : null}</View></View>;
 }
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: colors.background, flex: 1 }, content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 18 },
   topNavigation: { alignItems: "center", flexDirection: "row", gap: 8 }, homeButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 2, height: 45, justifyContent: "center", width: 45 }, homeButtonText: { color: colors.text, fontFamily: "ZenMaruBold", fontSize: 27, lineHeight: 32, marginTop: -2 }, tabs: { backgroundColor: colors.ink, borderRadius: 15, flex: 1, flexDirection: "row", height: 49, padding: 4 }, tab: { alignItems: "center", flex: 1, justifyContent: "center" }, tabOn: { alignItems: "center", backgroundColor: colors.white, borderColor: "#CFC2DD", borderRadius: 11, borderWidth: 2, flex: 1, justifyContent: "center" }, tabText: { color: colors.textMuted, fontFamily: "ZenMaruBold", fontSize: 13 }, tabOnText: { color: colors.ink, ...bangers(18) },
   sectionTitle: { color: colors.text, ...bangers(28), marginTop: 22 }, taskRow: { flexDirection: "row", gap: 9, marginTop: 9 }, taskCard: { borderColor: colors.ink, borderRadius: 12, borderWidth: 3, flex: 1, minHeight: 70, paddingHorizontal: 10, paddingVertical: 7 }, taskWhite: { backgroundColor: colors.white }, taskLavender: { backgroundColor: "#D7C6FF" }, taskPurple: { backgroundColor: colors.surfaceRaised, borderColor: colors.border }, taskNumber: { color: colors.ink, ...bangers(29), lineHeight: 37 }, taskLabel: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11, marginTop: 1 }, taskTextLight: { color: colors.white },
-  playersHeading: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" }, count: { backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 8, borderWidth: 2, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11, marginTop: 22, paddingHorizontal: 9, paddingVertical: 4 }, players: { gap: 7, marginTop: 10, paddingBottom: 22 }, playerRow: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 11, borderWidth: 3, flexDirection: "row", minHeight: 54, paddingHorizontal: 8 }, playerInactive: { backgroundColor: "#38284B", borderColor: "#635173" }, playerGhost: { height: 39, resizeMode: "contain", width: 42 }, playerGhostInactive: { opacity: 0.38, tintColor: "#D4CBDC" }, playerName: { color: colors.text, flex: 1, fontFamily: "ZenMaruBold", fontSize: 14, marginLeft: 5 }, playerState: { borderColor: colors.ink, borderRadius: 7, borderWidth: 1, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 9, paddingHorizontal: 7, paddingVertical: 4 }, playerAlive: { backgroundColor: colors.lime }, playerEliminated: { backgroundColor: colors.danger },
+  playersHeading: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" }, count: { backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 8, borderWidth: 2, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11, marginTop: 22, paddingHorizontal: 9, paddingVertical: 4 }, players: { gap: 7, marginTop: 10, paddingBottom: 22 }, playerRow: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 11, borderWidth: 3, flexDirection: "row", minHeight: 54, paddingHorizontal: 8 }, playerInactive: { backgroundColor: "#38284B", borderColor: "#635173" }, playerGhost: { height: 39, resizeMode: "contain", width: 42 }, playerGhostInactive: { opacity: 0.38, tintColor: "#D4CBDC" }, playerName: { color: colors.text, flex: 1, fontFamily: "ZenMaruBold", fontSize: 14, marginLeft: 5 }, playerNameWithExpel: { fontSize: 12 }, playerState: { borderColor: colors.ink, borderRadius: 7, borderWidth: 1, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 9, paddingHorizontal: 7, paddingVertical: 4 }, playerAlive: { backgroundColor: colors.lime }, playerEliminated: { backgroundColor: colors.danger }, playerInactiveState: { backgroundColor: "#9C91AC", color: colors.ink }, expelButton: { alignItems: "center", backgroundColor: colors.danger, borderColor: colors.ink, borderRadius: 7, borderWidth: 2, justifyContent: "center", marginRight: 5, minHeight: 31, paddingHorizontal: 5, width: 68 }, expelText: { alignSelf: "stretch", color: colors.ink, ...bangers(11), lineHeight: 15, textAlign: "center" },
   zonesHeading: { alignItems: "center", flexDirection: "row", justifyContent: "space-between" }, zoneCount: { backgroundColor: "#D7C6FF", borderColor: colors.ink, borderRadius: 8, borderWidth: 2, color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 10, marginTop: 22, paddingHorizontal: 9, paddingVertical: 4 }, mapPreview: { borderRadius: 19, marginTop: 7, overflow: "hidden", position: "relative" }, mapTapTarget: { bottom: 0, left: 0, position: "absolute", right: 0, top: 0, zIndex: 3 }, mapPreviewHint: { alignItems: "center", backgroundColor: "rgba(18,6,31,.77)", borderColor: colors.lime, borderRadius: 9, borderWidth: 2, bottom: 11, left: 11, paddingHorizontal: 11, paddingVertical: 5, position: "absolute", right: 11 }, mapPreviewText: { color: colors.lime, ...bangers(16), lineHeight: 19, textAlign: "center" }, zoneNote: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 11, borderWidth: 3, flexDirection: "row", gap: 8, marginTop: 13, minHeight: 58, paddingHorizontal: 12 }, zoneShield: { color: colors.lime, fontSize: 23 }, zoneNoteText: { color: colors.text, flex: 1, fontFamily: "ZenMaruBold", fontSize: 11, lineHeight: 16 },
-  footer: { gap: 9, paddingBottom: 12, paddingHorizontal: 24, paddingTop: 8 }, disputesButton: { alignItems: "center", backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, boxShadow: `0px 5px 0px ${colors.border}`, justifyContent: "center", minHeight: 51 }, disputesText: { alignSelf: "stretch", color: colors.ink, ...bangers(21), lineHeight: 29, paddingTop: 4, textAlign: "center" }, actionRow: { flexDirection: "row", gap: 7 }, reportButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 3, flex: 1, justifyContent: "center", minHeight: 50, paddingHorizontal: 5 }, abandonButton: { alignItems: "center", backgroundColor: colors.danger, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, flex: 1.1, justifyContent: "center", minHeight: 50, paddingHorizontal: 5 }, closeButton: { alignItems: "center", backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, flex: 1.45, justifyContent: "center", minHeight: 50, paddingHorizontal: 6 }, reportText: { color: colors.white, ...bangers(15), textAlign: "center" }, abandonText: { color: colors.ink, ...bangers(15), textAlign: "center" }, closeText: { alignSelf: "stretch", color: colors.ink, ...bangers(15), textAlign: "center" }, loading: { alignItems: "center", gap: 13, marginTop: 80 }, loadingText: { color: colors.text, ...bangers(24) }, errorState: { alignItems: "center", gap: 16, marginTop: 70 }, error: { color: colors.danger, fontFamily: "ZenMaruBold", fontSize: 14, lineHeight: 20, textAlign: "center" }, pressed: { opacity: 0.78, transform: [{ scale: 0.97 }] },
+  footer: { gap: 9, paddingBottom: 12, paddingHorizontal: 24, paddingTop: 8 }, disputesButton: { alignItems: "center", backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, boxShadow: `0px 5px 0px ${colors.border}`, justifyContent: "center", minHeight: 51 }, disputesText: { alignSelf: "stretch", color: colors.ink, ...bangers(21), lineHeight: 29, paddingTop: 4, textAlign: "center" }, actionRow: { flexDirection: "row", gap: 7 }, reportButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 3, flex: 1, justifyContent: "center", minHeight: 50, paddingHorizontal: 5 }, abandonButton: { alignItems: "center", backgroundColor: colors.danger, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, flex: 1.1, justifyContent: "center", minHeight: 50, paddingHorizontal: 5 }, closeButton: { alignItems: "center", backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 12, borderWidth: 3, flex: 1.45, justifyContent: "center", minHeight: 50, paddingHorizontal: 6 }, reportText: { color: colors.white, ...bangers(15), textAlign: "center" }, abandonText: { color: colors.ink, ...bangers(15), textAlign: "center" }, closeText: { alignSelf: "stretch", color: colors.ink, ...bangers(15), textAlign: "center" }, disabled: { opacity: 0.5 }, loading: { alignItems: "center", gap: 13, marginTop: 80 }, loadingText: { color: colors.text, ...bangers(24) }, errorState: { alignItems: "center", gap: 16, marginTop: 70 }, error: { color: colors.danger, fontFamily: "ZenMaruBold", fontSize: 14, lineHeight: 20, textAlign: "center" }, pressed: { opacity: 0.78, transform: [{ scale: 0.97 }] },
 });

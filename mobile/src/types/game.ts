@@ -51,6 +51,8 @@ export type CancellationReason = "POCOS_JUGADORES" | "MASTER_SIN_CUENTA";
 export type GameSummary = Pick<Game, "id" | "nombre" | "estado" | "inicioEn" | "finEn" | "numInscritos"> & {
   soyMaster: boolean;
   soyJugador: boolean;
+  /** Estado propio desde la PBI 12a; nulo si no juego o la partida aún no arrancó. */
+  miEstado?: "VIVO" | "ELIMINADO" | "ABANDONADO" | "EXPULSADO" | null;
   motivoCancelacion: CancellationReason | null;
   resultado: GameResult | null;
   disputasPorArbitrar?: number;

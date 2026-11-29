@@ -330,6 +330,7 @@ test('el máster que no juega no puede ir a una carta que no tiene', async () =>
   assert.equal(byLabel('Ir a la pestaña Partida') !== undefined, true);
 });
 
+
 test('al revivir por una anulación vuelve la carta con su misión nueva, y una eliminación nueva vuelve a avisar (11b.3)', async () => {
   const store = new Set(['p1']);
   let current = eliminated;
