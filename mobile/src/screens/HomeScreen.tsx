@@ -26,12 +26,11 @@ const stateLabels: Record<GameSummary["estado"], string> = {
 
 export function selectHomeGames(games: GameSummary[]) {
   // En grande, la activa: en juego y, si no hay, en inscripción. Una cerrada solo si no hay
-  // ninguna activa (R11-23); una cancelada nunca (R10-37).
+  // ninguna activa (R11-23); una cancelada nunca (R10-37). Dentro de cada grupo manda el orden
+  // del servidor: primero la partida a la que el jugador se unió o que creó más tarde (R12-50).
   const orderedGames = games
     .map((game, index) => ({ game, index }))
-    .sort((left, right) => gameOrder(left.game) - gameOrder(right.game)
-      || Date.parse(right.game.inicioEn) - Date.parse(left.game.inicioEn)
-      || left.index - right.index);
+    .sort((left, right) => gameOrder(left.game) - gameOrder(right.game) || left.index - right.index);
   const featuredGame = orderedGames.find(({ game }) => game.estado === "EN_JUEGO")?.game
     ?? orderedGames.find(({ game }) => game.estado === "EN_INSCRIPCION")?.game
     ?? orderedGames.find(({ game }) => game.estado === "CERRADA")?.game;

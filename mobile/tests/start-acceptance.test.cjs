@@ -43,6 +43,7 @@ const common = {
     StyleSheet: { create: (styles) => styles },
     useWindowDimensions: () => ({ width: 390, height: 844 }),
   },
+  'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
   '@expo/vector-icons': { Ionicons: 'Ionicons' },
   '@react-navigation/native': { useIsFocused: () => true },
   '../components/Screen': { Screen: 'Screen' },
