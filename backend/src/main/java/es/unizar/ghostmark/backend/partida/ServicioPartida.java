@@ -6,6 +6,7 @@ import es.unizar.ghostmark.backend.evento.ServicioEvento;
 import es.unizar.ghostmark.backend.inscripcion.ErrorInscripcion;
 import es.unizar.ghostmark.backend.inscripcion.InscripcionRepository;
 import es.unizar.ghostmark.backend.inscripcion.ServicioInscripcion;
+import es.unizar.ghostmark.backend.reporte.ReporteRepository;
 import es.unizar.ghostmark.backend.sesion.DatosNoValidosException;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
@@ -52,17 +53,20 @@ public class ServicioPartida {
     private final ServicioInscripcion servicioInscripcion;
     private final InscripcionRepository inscripciones;
     private final ServicioEvento eventos;
+    private final ReporteRepository reportes;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public ServicioPartida(PartidaRepository partidas, CuentaRepository cuentas,
             JdbcTemplate jdbc, ServicioInscripcion servicioInscripcion,
-            InscripcionRepository inscripciones, ServicioEvento eventos) {
+            InscripcionRepository inscripciones, ServicioEvento eventos,
+            ReporteRepository reportes) {
         this.partidas = partidas;
         this.cuentas = cuentas;
         this.jdbc = jdbc;
         this.servicioInscripcion = servicioInscripcion;
         this.inscripciones = inscripciones;
         this.eventos = eventos;
+        this.reportes = reportes;
     }
 
     @Transactional
@@ -290,6 +294,8 @@ public class ServicioPartida {
         vista.put("motivoCancelacion", motivoCancelacion(partida));
         vista.put("resultado", resultado(partida));
         vista.put("disputasPorArbitrar", contarDisputas(partida.getId(), cuentaId));
+        vista.put("reportesSinVer", cuentaId.equals(partida.getMasterId())
+                ? reportes.contarSinVer(partida.getId()) : 0);
         return vista;
     }
 
@@ -328,6 +334,7 @@ public class ServicioPartida {
         vista.put("creadaEn", partida.getCreadaEn().toString());
         vista.put("resultado", resultado(partida));
         vista.put("disputasPorArbitrar", contarDisputas(partida.getId(), partida.getMasterId()));
+        vista.put("reportesSinVer", reportes.contarSinVer(partida.getId()));
         return vista;
     }
 
