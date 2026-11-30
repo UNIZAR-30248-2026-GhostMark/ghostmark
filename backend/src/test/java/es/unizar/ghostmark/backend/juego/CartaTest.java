@@ -225,7 +225,7 @@ class CartaTest {
     }
 
     @Test
-    void objetivoSinCuentaDaAliasNuloSinModificarLosEventos() {
+    void siElObjetivoBorraSuCuentaElCazadorHeredaSinTocarLosEventosAnteriores() {
         Mesa mesa = preparar(3, true, "BIBLIOTECA");
         arrancar(mesa).then().statusCode(200);
         Persona jugador = mesa.jugadores().get(0);
@@ -236,16 +236,17 @@ class CartaTest {
                 inscripcion(persona, mesa.juego()))).findFirst().orElseThrow();
         List<Map<String, Object>> antes = jdbc.queryForList("select * from evento"
                 + " where partida_id = ? order by secuencia", mesa.juego().id());
-        String mision = carta(jugador, mesa.juego()).then().statusCode(200)
-                .extract().path("mision");
+        Response delObjetivo = carta(objetivo, mesa.juego()).then().statusCode(200)
+                .extract().response();
         given().port(puerto).auth().oauth2(objetivo.token()).delete("/api/v1/cuentas/yo")
                 .then().statusCode(204);
-        Response respuesta = carta(jugador, mesa.juego()).then().statusCode(200)
-                .body("aliasObjetivo", nullValue()).body("mision", equalTo(mision))
-                .extract().response();
-        assertTrue(respuesta.jsonPath().getMap("").containsKey("aliasObjetivo"));
-        assertEquals(antes, jdbc.queryForList("select * from evento"
-                + " where partida_id = ? order by secuencia", mesa.juego().id()));
+        carta(jugador, mesa.juego()).then().statusCode(200)
+                .body("aliasObjetivo", equalTo(delObjetivo.<String>path("aliasObjetivo")))
+                .body("mision", equalTo(delObjetivo.<String>path("mision")));
+        List<Map<String, Object>> despues = jdbc.queryForList("select * from evento"
+                + " where partida_id = ? order by secuencia", mesa.juego().id());
+        assertEquals(antes, despues.subList(0, antes.size()));
+        assertEquals(antes.size() + 1, despues.size());
         carta(objetivo, mesa.juego()).then().statusCode(401)
                 .body("codigo", equalTo("NO_AUTENTICADO"));
     }

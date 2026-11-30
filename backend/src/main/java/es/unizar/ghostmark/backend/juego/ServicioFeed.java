@@ -18,13 +18,16 @@ public class ServicioFeed {
     private final PartidaRepository partidas;
     private final InscripcionRepository inscripciones;
     private final FeedRepository feed;
+    private final JugadorPartidaRepository jugadores;
 
     public ServicioFeed(CuentaRepository cuentas, PartidaRepository partidas,
-            InscripcionRepository inscripciones, FeedRepository feed) {
+            InscripcionRepository inscripciones, FeedRepository feed,
+            JugadorPartidaRepository jugadores) {
         this.cuentas = cuentas;
         this.partidas = partidas;
         this.inscripciones = inscripciones;
         this.feed = feed;
+        this.jugadores = jugadores;
     }
 
     @Transactional
@@ -44,6 +47,13 @@ public class ServicioFeed {
                 && !"CERRADA".equals(partida.getEstado())) {
             throw new ErrorJuego(HttpStatus.CONFLICT, "PARTIDA_NO_EN_JUEGO",
                     "La partida no está en juego");
+        }
+        if (!master && inscripciones.idDeCuentaEnPartida(partidaId, cuentaId)
+                .flatMap(id -> jugadores.obtener(partidaId, id))
+                .map(estado -> JugadorPartidaRepository.fuera(estado.estado()))
+                .orElse(false)) {
+            throw new ErrorJuego(HttpStatus.CONFLICT, "JUGADOR_FUERA",
+                    "El jugador ya no está en la partida");
         }
         return feed.eliminaciones(partidaId);
     }

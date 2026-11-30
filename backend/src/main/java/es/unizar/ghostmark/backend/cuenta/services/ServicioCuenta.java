@@ -4,6 +4,8 @@ import es.unizar.ghostmark.backend.cuenta.Cuenta;
 import es.unizar.ghostmark.backend.cuenta.CuentaRepository;
 import es.unizar.ghostmark.backend.cuenta.dto.Aceptaciones;
 import es.unizar.ghostmark.backend.inscripcion.ServicioInscripcion;
+import es.unizar.ghostmark.backend.juego.JugadorPartidaRepository;
+import es.unizar.ghostmark.backend.juego.ServicioSalida;
 import es.unizar.ghostmark.backend.partida.ServicioPartida;
 import es.unizar.ghostmark.backend.sesion.DatosNoValidosException;
 import java.time.Clock;
@@ -24,13 +26,18 @@ public class ServicioCuenta {
     private final ServicioPartida partidas;
 
     private final ServicioInscripcion inscripciones;
+    private final JugadorPartidaRepository jugadores;
+    private final ServicioSalida salida;
 
     public ServicioCuenta(CuentaRepository cuentas, Clock reloj, ServicioPartida partidas,
-            ServicioInscripcion inscripciones) {
+            ServicioInscripcion inscripciones, JugadorPartidaRepository jugadores,
+            ServicioSalida salida) {
         this.cuentas = cuentas;
         this.reloj = reloj;
         this.partidas = partidas;
         this.inscripciones = inscripciones;
+        this.jugadores = jugadores;
+        this.salida = salida;
     }
 
     @Transactional
@@ -78,6 +85,10 @@ public class ServicioCuenta {
         Instant ahora = Instant.now(reloj);
         inscripciones.bloquearPartidasDeCuenta(cuentaId);
         partidas.cancelarPorBorradoDeMaster(cuentaId, ahora);
+        for (JugadorPartidaRepository.EnJuego jugador : jugadores.enJuegoDeCuenta(cuentaId,
+                ahora)) {
+            salida.salirPorCuentaBorrada(jugador.partidaId(), jugador.inscripcionId(), ahora);
+        }
         inscripciones.borrarPorCuenta(cuentaId, ahora);
         cuentas.delete(cuenta);
     }

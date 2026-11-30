@@ -156,6 +156,51 @@ public class JugadorPartidaRepository {
         }
     }
 
+    public record EnJuego(UUID partidaId, UUID inscripcionId) {
+    }
+
+    public List<EnJuego> enJuegoDeCuenta(UUID cuentaId, Instant ahora) {
+        return jdbc.query("select jp.partida_id, jp.inscripcion_id from jugador_partida jp"
+                        + " join inscripcion i on i.id = jp.inscripcion_id"
+                        + " join partida p on p.id = jp.partida_id"
+                        + " where i.cuenta_id = ? and p.estado = 'EN_JUEGO' and p.fin_en > ?"
+                        + " and jp.estado in ('VIVO', 'ELIMINADO') order by p.id",
+                (fila, numero) -> new EnJuego(fila.getObject("partida_id", UUID.class),
+                        fila.getObject("inscripcion_id", UUID.class)),
+                cuentaId, OffsetDateTime.ofInstant(ahora, ZoneOffset.UTC));
+    }
+
+    public static boolean fuera(String estado) {
+        return "ABANDONADO".equals(estado) || "EXPULSADO".equals(estado);
+    }
+
+    public Optional<UUID> cazadorDe(UUID partidaId, UUID inscripcionId) {
+        return jdbc.queryForList("select inscripcion_id from jugador_partida"
+                        + " where partida_id = ? and objetivo_id = ? and estado = 'VIVO'",
+                UUID.class, partidaId, inscripcionId).stream().findFirst();
+    }
+
+    public int contarVivos(UUID partidaId) {
+        return jdbc.queryForObject("select count(*) from jugador_partida"
+                + " where partida_id = ? and estado = 'VIVO'", Integer.class, partidaId);
+    }
+
+    public void heredarSinSumar(UUID partidaId, UUID inscripcionId, UUID objetivoId,
+            UUID misionId) {
+        jdbc.update("update jugador_partida set objetivo_id = ?, mision_id = ?,"
+                        + " intentos_fallidos = 0, bloqueado_hasta = null"
+                        + " where partida_id = ? and inscripcion_id = ?",
+                objetivoId, misionId, partidaId, inscripcionId);
+    }
+
+    public void sacar(UUID partidaId, UUID inscripcionId, String estado, Instant ahora) {
+        jdbc.update("update jugador_partida set estado = ?, objetivo_id = null,"
+                        + " mision_id = null, salida_en = ?"
+                        + " where partida_id = ? and inscripcion_id = ?",
+                estado, OffsetDateTime.ofInstant(ahora, ZoneOffset.UTC), partidaId,
+                inscripcionId);
+    }
+
     public void bloquearIntentos(UUID partidaId, UUID inscripcionId, Instant hasta) {
         jdbc.update("update jugador_partida set intentos_fallidos = 0, bloqueado_hasta = ?"
                         + " where partida_id = ? and inscripcion_id = ?",

@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -80,7 +81,7 @@ public class ServicioArbitraje {
         if (master == null || inscritoMaster != null
                 && (inscritoMaster.equals(disputa.cazadorId())
                 || inscritoMaster.equals(disputa.victimaId()))) {
-            sortear(partida, disputa, ahora, "MASTER_IMPLICADO");
+            sortear(partida, disputa, ahora, "MASTER_IMPLICADO", null);
         }
     }
 
@@ -90,7 +91,7 @@ public class ServicioArbitraje {
         Partida partida = partida(partidaId);
         DisputaRepository.Fila disputa = fila(partidaId, disputaId);
         if (ABIERTA.equals(disputa.estado()) && !ahora.isBefore(disputa.plazoHasta())) {
-            sortear(partida, disputa, ahora, "PLAZO_VENCIDO");
+            sortear(partida, disputa, ahora, "PLAZO_VENCIDO", null);
         }
     }
 
@@ -135,7 +136,7 @@ public class ServicioArbitraje {
         }
         Instant ahora = Instant.now(reloj);
         if (!ahora.isBefore(disputa.plazoHasta())) {
-            sortear(partida, disputa, ahora, "PLAZO_VENCIDO");
+            sortear(partida, disputa, ahora, "PLAZO_VENCIDO", null);
             throw new ErrorJuego(HttpStatus.FORBIDDEN, "NO_ES_ARBITRO",
                     "El plazo del arbitro ha vencido");
         }
@@ -171,14 +172,29 @@ public class ServicioArbitraje {
                 disputa.eventoEliminacionId(), ahora));
     }
 
+    public void resolverPorSalida(UUID partidaId, UUID disputaId, String razon, Instant ahora) {
+        resolver(fila(partidaId, disputaId), razon, "SALIDA", ahora);
+    }
+
+    public void reasignarPorSalida(UUID partidaId, UUID disputaId, UUID saliente,
+            Instant ahora) {
+        sortear(partida(partidaId), fila(partidaId, disputaId), ahora, "ARBITRO_FUERA",
+                saliente);
+    }
+
     private void sortear(Partida partida, DisputaRepository.Fila disputa, Instant ahora,
-            String motivo) {
+            String motivo, UUID excluido) {
         List<UUID> candidatos = jdbc.queryForList("select i.id from inscripcion i"
                         + " where i.partida_id = ? and i.cuenta_id is not null"
                         + " and i.id <> ? and i.id <> ?"
                         + " and (i.cuenta_id <> ?::uuid or ?::uuid is null)"
+                        + " and (?::uuid is null or i.id <> ?::uuid)"
+                        + " and not exists (select 1 from jugador_partida jp"
+                        + " where jp.inscripcion_id = i.id"
+                        + " and jp.estado in ('ABANDONADO', 'EXPULSADO'))"
                         + " order by i.id", UUID.class, partida.getId(), disputa.cazadorId(),
-                disputa.victimaId(), partida.getMasterId(), partida.getMasterId());
+                disputa.victimaId(), partida.getMasterId(), partida.getMasterId(), excluido,
+                excluido);
         Set<UUID> anteriores = new HashSet<>(jdbc.queryForList(
                 "select (datos->>'arbitroId')::uuid from evento"
                         + " where partida_id = ? and tipo = 'DISPUTA_ARBITRO_SORTEADO'"
@@ -191,11 +207,13 @@ public class ServicioArbitraje {
         Instant plazo = ahora.plusSeconds(partida.getPlazoDisputaHoras().longValue() * 3600);
         jdbc.update("update disputa set arbitro_id = ?, plazo_hasta = ? where id = ?",
                 elegido, fechaSql(plazo), disputa.id());
-        if (elegido != null) {
-            eventos.guardar(partida.getId(), "DISPUTA_ARBITRO_SORTEADO",
-                    json(Map.of("disputaId", disputa.id().toString(),
-                            "arbitroId", elegido.toString(), "motivo", motivo,
-                            "plazoHasta", plazo.toString())), ahora);
+        if (elegido != null || excluido != null) {
+            Map<String, Object> datos = new LinkedHashMap<>();
+            datos.put("disputaId", disputa.id().toString());
+            datos.put("arbitroId", elegido == null ? null : elegido.toString());
+            datos.put("motivo", motivo);
+            datos.put("plazoHasta", plazo.toString());
+            eventos.guardar(partida.getId(), "DISPUTA_ARBITRO_SORTEADO", json(datos), ahora);
         }
     }
 
