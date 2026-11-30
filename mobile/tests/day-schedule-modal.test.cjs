@@ -1,23 +1,16 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test } = require('@jest/globals');
 
 function loadModal() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/components/DayScheduleModal.tsx'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/components/DayScheduleModal.tsx', (id) => {
     if (id === 'react') return { useMemo: () => undefined, useState: () => undefined };
     if (id === 'react-native') return { Modal: 'Modal', Pressable: 'Pressable', StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View' };
     if (id === './WeeklyScheduleGrid') return { slotKey: () => '' };
     if (id === '../theme/colors') return { colors: { danger: 'danger', textMuted: 'muted' } };
     if (id === '../theme/bangers') return { bangers: () => ({}) };
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const { mergeRange, rangeChangeMessage, removedRangeMessage } = loadModal();

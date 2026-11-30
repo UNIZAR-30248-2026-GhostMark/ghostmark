@@ -1,16 +1,9 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test } = require('@jest/globals');
 
 function load(file) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(require, module, module.exports);
-  return module.exports;
+  return loadSource('src/' + file, require);
 }
 
 const validation = load('utils/accountValidation.ts');

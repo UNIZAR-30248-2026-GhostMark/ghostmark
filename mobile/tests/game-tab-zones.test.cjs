@@ -1,24 +1,20 @@
 /* global __dirname */
 const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
-const { afterEach, test } = require('node:test');
-const ts = require('typescript');
+const { afterEach, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const native = {

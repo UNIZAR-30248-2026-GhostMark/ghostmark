@@ -1,19 +1,12 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/utils/serverWakeup.ts'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(require, module, module.exports);
-  return module.exports;
+  return loadSource('src/utils/serverWakeup.ts', require);
 }
 
 const wakeup = load();

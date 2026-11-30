@@ -13,6 +13,7 @@ hs_err_pid*
 
 # Node / React Native / Expo (mobile/)
 node_modules/
+/mobile/coverage/
 .expo/
 dist/
 web-build/

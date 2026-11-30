@@ -1,9 +1,9 @@
 /* global __dirname */
 const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
-const { test, afterEach } = require('node:test');
-const ts = require('typescript');
+const { test, afterEach, expect } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
@@ -58,13 +58,9 @@ function app() {
   function load(file) {
     const absolute = path.resolve(sourceRoot, file);
     if (cache.has(absolute)) return cache.get(absolute).exports;
-    const source = fs.readFileSync(absolute, 'utf8');
-    const compiled = ts.transpileModule(source, { compilerOptions: {
-      module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true,
-    } }).outputText;
     const module = { exports: {} };
     cache.set(absolute, module);
-    new Function('require', 'module', 'exports', compiled)((id) => {
+    loadSource(absolute, (id) => {
       if (id in substitutions) return substitutions[id];
       if (id.endsWith('.png')) return 1;
       if (id.endsWith('/components/Screen')) return { Screen: 'Screen' };
@@ -76,7 +72,7 @@ function app() {
         return load(path.relative(sourceRoot, target));
       }
       return require(id);
-    }, module, module.exports);
+    }, module);
     return module.exports;
   }
 
@@ -197,7 +193,7 @@ test('CA1 - aceptar las normas inscribe al jugador y la sala le muestra en la li
   await press(primary('ACEPTO Y ME UNO'));
   assert.equal(application.joins().length, 1);
   const destination = application.destinations.pop();
-  assert.deepEqual(destination, { name: 'WaitingRoom', params: { gameId: partidaId, game: publicGame } });
+  expect(destination).toEqual({ name: 'WaitingRoom', params: { gameId: partidaId, game: publicGame } });
   await application.show(destination.name, destination.params);
   for (const expected of ['Te has unido', 'jugador-real', 'master-real', '2 inscritos']) {
     assert.ok(text().includes(expected), expected);
