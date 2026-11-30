@@ -29,16 +29,26 @@ public class ServicioCierre {
     private final JugadorPartidaRepository jugadores;
     private final ServicioEvento eventos;
     private final ServicioPartida servicioPartida;
+    private final ServicioResumen resumen;
 
     public ServicioCierre(CuentaRepository cuentas, PartidaRepository partidas,
             InscripcionRepository inscripciones, JugadorPartidaRepository jugadores,
-            ServicioEvento eventos, ServicioPartida servicioPartida) {
+            ServicioEvento eventos, ServicioPartida servicioPartida, ServicioResumen resumen) {
         this.cuentas = cuentas;
         this.partidas = partidas;
         this.inscripciones = inscripciones;
         this.jugadores = jugadores;
         this.eventos = eventos;
         this.servicioPartida = servicioPartida;
+        this.resumen = resumen;
+    }
+
+    @Transactional
+    public void resumirCerrada(UUID partidaId) {
+        Partida partida = partidas.bloquearPorId(partidaId).orElse(null);
+        if (partida != null && "CERRADA".equals(partida.getEstado())) {
+            resumen.resumir(partidaId);
+        }
     }
 
     /**
@@ -117,6 +127,7 @@ public class ServicioCierre {
         partidas.saveAndFlush(partida);
         eventos.guardar(partida.getId(), "PARTIDA_CERRADA",
                 datos(motivo, tipo, ganadores, eliminaciones), ahora);
+        resumen.resumir(partida.getId());
     }
 
     private static String datos(String motivo, String tipo,

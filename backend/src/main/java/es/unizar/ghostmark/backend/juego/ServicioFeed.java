@@ -43,8 +43,7 @@ public class ServicioFeed {
         if (!jugador && !master) {
             throw new PartidaNoEncontradaException();
         }
-        if (!"EN_JUEGO".equals(partida.getEstado())
-                && !"CERRADA".equals(partida.getEstado())) {
+        if (!"EN_JUEGO".equals(partida.getEstado())) {
             throw new ErrorJuego(HttpStatus.CONFLICT, "PARTIDA_NO_EN_JUEGO",
                     "La partida no está en juego");
         }

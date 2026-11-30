@@ -29,5 +29,8 @@ public class TareaCierre {
         for (UUID partidaId : partidas.pendientesDeCerrar(ahora)) {
             cierre.aplicarCierre(partidaId, ahora);
         }
+        for (UUID partidaId : partidas.cerradasSinResumen()) {
+            cierre.resumirCerrada(partidaId);
+        }
     }
 }

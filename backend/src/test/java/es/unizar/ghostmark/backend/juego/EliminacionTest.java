@@ -599,8 +599,9 @@ class EliminacionTest {
         assertEquals("CERRADA", jdbc.queryForObject("select estado from partida where id = ?",
                 String.class, mesa.juego().id()));
         assertEquals(inscripcion(restante, mesa.juego()).toString(), jdbc.queryForObject(
-                "select datos->'ganadores'->>0 from evento where partida_id = ?"
-                        + " and tipo = 'PARTIDA_CERRADA'", String.class, mesa.juego().id()));
+                "select ganadores->0->>'inscripcionId' from resumen_partida"
+                        + " where partida_id = ?",
+                String.class, mesa.juego().id()));
     }
 
     private void comprobarCicloCerrado(Juego juego) {

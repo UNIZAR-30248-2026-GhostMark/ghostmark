@@ -330,7 +330,9 @@ class AceptacionDisputasTest {
                 .body("estado", equalTo("RESUELTA"));
         tareaCierre.revisar(ultimoGolpe.plus(Duration.ofMinutes(11)));
         assertEquals("CERRADA", estadoPartida(mesa));
-        assertEquals(1, eventos(mesa, "PARTIDA_CERRADA"));
+        assertEquals(1, jdbc.queryForObject("select count(*) from resumen_partida"
+                + " where partida_id = ?", Integer.class, mesa.id()));
+        assertEquals(0, eventos(mesa, "PARTIDA_CERRADA"));
     }
 
     private Mesa preparar(boolean masterJuega, int numero) {

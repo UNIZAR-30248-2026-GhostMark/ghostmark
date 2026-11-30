@@ -405,8 +405,8 @@ class DisputaTest {
     }
 
     private String motivoDeCierre(Mesa mesa) {
-        return jdbc.queryForObject("select datos->>'motivo' from evento where partida_id = ?"
-                + " and tipo = 'PARTIDA_CERRADA'", String.class, mesa.partida());
+        return jdbc.queryForObject("select motivo from resumen_partida where partida_id = ?",
+                String.class, mesa.partida());
     }
 
     private int eventos(Mesa mesa, String tipo) {
