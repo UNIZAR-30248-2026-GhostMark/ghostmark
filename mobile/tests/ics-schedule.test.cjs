@@ -2,18 +2,14 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { test } = require('@jest/globals');
+const { loadSource } = require('./load-source.cjs');
 
 function loadIcs() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/utils/icsSchedule.ts'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/utils/icsSchedule.ts', (id) => {
     if (id === '../types/schedule') return {};
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const { IcsScheduleError, importIcsSchedule } = loadIcs();
