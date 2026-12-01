@@ -5,21 +5,30 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import es.unizar.ghostmark.backend.TestcontainersConfiguration;
 import io.restassured.http.ContentType;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -27,12 +36,26 @@ class ReporteTest {
 
     private static final String REPORTES = "/api/v1/partidas/{id}/reportes";
     private static final String MIS_PARTIDAS = "/api/v1/cuentas/yo/partidas";
+    private static final List<ReporteRecibido> RECIBIDOS = new CopyOnWriteArrayList<>();
+    private static final Set<UUID> EN_TRANSACCION = ConcurrentHashMap.newKeySet();
 
     @LocalServerPort
     int puerto;
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @TestConfiguration
+    static class Escucha {
+
+        @EventListener
+        void alRecibir(ReporteRecibido recibido) {
+            if (TransactionSynchronizationManager.isActualTransactionActive()) {
+                EN_TRANSACCION.add(recibido.reporteId());
+            }
+            RECIBIDOS.add(recibido);
+        }
+    }
 
     @Test
     void guardaAmbosTiposYActualizaSoloElContadorDelMaster() {
@@ -131,6 +154,34 @@ class ReporteTest {
         comprobarError(partida, autor.token(), Map.of("tipo", "MISION", "texto", "a".repeat(281)),
                 400, "DATOS_NO_VALIDOS");
         comprobarContador(partida, partida.master(), 0);
+    }
+
+    @Test
+    void cadaReporteGuardadoPublicaUnEventoYUnoRechazadoNinguno() {
+        PartidaPrueba partida = crearPartida(false);
+        Jugador autor = inscribir(partida);
+        Jugador destino = inscribir(partida);
+        inscribir(partida);
+        arrancar(partida);
+        RECIBIDOS.clear();
+
+        comprobarError(partida, autor.token(), reporteA(autor.id()), 400, "DATOS_NO_VALIDOS");
+        comprobarError(partida, autor.token(), Map.of("tipo", "MISION", "texto", " "), 400,
+                "DATOS_NO_VALIDOS");
+        assertEquals(0, RECIBIDOS.size());
+
+        List<UUID> esperados = new ArrayList<>();
+        for (Map<String, Object> cuerpo : List.of(reporteA(destino.id()),
+                Map.<String, Object>of("tipo", "MISION", "texto", "Revisar"))) {
+            esperados.add(UUID.fromString(given().port(puerto).auth().oauth2(autor.token())
+                    .contentType(ContentType.JSON).body(cuerpo).post(REPORTES, partida.id())
+                    .then().statusCode(201).extract().path("id")));
+        }
+        assertEquals(esperados, RECIBIDOS.stream().map(ReporteRecibido::reporteId).toList());
+        for (ReporteRecibido recibido : RECIBIDOS) {
+            assertEquals(UUID.fromString(partida.id()), recibido.partidaId());
+            assertTrue(EN_TRANSACCION.contains(recibido.reporteId()));
+        }
     }
 
     @ParameterizedTest

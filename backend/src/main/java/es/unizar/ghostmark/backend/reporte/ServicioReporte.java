@@ -13,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,14 +25,17 @@ public class ServicioReporte {
     private final PartidaRepository partidas;
     private final InscripcionRepository inscripciones;
     private final ReporteRepository reportes;
+    private final ApplicationEventPublisher publicador;
     private final Clock reloj;
 
     public ServicioReporte(CuentaRepository cuentas, PartidaRepository partidas,
-            InscripcionRepository inscripciones, ReporteRepository reportes, Clock reloj) {
+            InscripcionRepository inscripciones, ReporteRepository reportes,
+            ApplicationEventPublisher publicador, Clock reloj) {
         this.cuentas = cuentas;
         this.partidas = partidas;
         this.inscripciones = inscripciones;
         this.reportes = reportes;
+        this.publicador = publicador;
         this.reloj = reloj;
     }
 
@@ -57,8 +61,11 @@ public class ServicioReporte {
         } else {
             throw new DatosNoValidosException(Map.of("tipo", "Debe ser MISION o JUGADOR"));
         }
-        return reportes.guardar(partidaId, autor, tipo, reportado, mision, texto,
-                OffsetDateTime.now(reloj));
+        OffsetDateTime ahora = OffsetDateTime.now(reloj);
+        Reporte reporte = reportes.guardar(partidaId, autor, tipo, reportado, mision, texto,
+                ahora);
+        publicador.publishEvent(new ReporteRecibido(partidaId, reporte.id(), ahora.toInstant()));
+        return reporte;
     }
 
     @Transactional
