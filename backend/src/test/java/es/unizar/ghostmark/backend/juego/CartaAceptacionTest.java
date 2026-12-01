@@ -100,7 +100,8 @@ class CartaAceptacionTest {
                     .extract().jsonPath().getMap("");
             assertEquals(Set.of("estado", "aliasObjetivo", "mision", "eliminaciones",
                     "intentosRestantes", "bloqueadoHasta", "noDisponible", "bloqueadoPorDisputa",
-                    "disputarHasta"), respuesta.keySet());
+                    "disputarHasta", "disputaAbierta", "disputasPorArbitrar"),
+                    respuesta.keySet());
         }
     }
 

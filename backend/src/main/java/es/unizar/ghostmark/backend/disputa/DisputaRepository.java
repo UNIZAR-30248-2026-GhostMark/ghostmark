@@ -48,6 +48,23 @@ public class DisputaRepository {
                 cuentaId, cuentaId, masterId);
     }
 
+    public ResumenDisputas resumen(UUID partidaId, UUID cuentaId) {
+        return jdbc.queryForObject("""
+                select coalesce(bool_or(?::uuid in (c.cuenta_id, v.cuenta_id)), false)
+                           as disputa_abierta,
+                       count(*) filter (where ?::uuid = case when d.arbitro_id is null
+                           then p.master_id else a.cuenta_id end) as por_arbitrar
+                from disputa d
+                join partida p on p.id = d.partida_id
+                join inscripcion c on c.id = d.cazador_id
+                join inscripcion v on v.id = d.victima_id
+                left join inscripcion a on a.id = d.arbitro_id
+                where d.partida_id = ? and d.estado = 'ABIERTA'
+                """, (fila, numero) -> new ResumenDisputas(
+                        fila.getBoolean("disputa_abierta"), fila.getInt("por_arbitrar")),
+                cuentaId, cuentaId, partidaId);
+    }
+
     public Optional<Jugador> jugador(UUID partidaId, UUID inscripcionId) {
         return jdbc.query("select estado, objetivo_id from jugador_partida"
                 + " where partida_id = ? and inscripcion_id = ? for update",
@@ -137,6 +154,9 @@ public class DisputaRepository {
 
     private static Instant instante(OffsetDateTime valor) {
         return valor == null ? null : valor.toInstant();
+    }
+
+    public record ResumenDisputas(boolean disputaAbierta, int disputasPorArbitrar) {
     }
 
     public record Fila(UUID id, UUID partidaId, String tipo, String estado, UUID cazadorId,

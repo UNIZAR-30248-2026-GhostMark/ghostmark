@@ -72,7 +72,8 @@ class CartaTest {
                     .extract().response();
             assertEquals(Set.of("estado", "aliasObjetivo", "mision", "eliminaciones",
                     "intentosRestantes", "bloqueadoHasta", "noDisponible", "bloqueadoPorDisputa",
-                    "disputarHasta"), respuesta.jsonPath().getMap("").keySet());
+                    "disputarHasta", "disputaAbierta", "disputasPorArbitrar"),
+                    respuesta.jsonPath().getMap("").keySet());
             assertEquals(respuesta.asString(), carta(jugador, mesa.juego()).asString());
         }
         List<Map<String, Object>> eventos = jdbc.queryForList("select tipo, secuencia, ocurrido_en"
