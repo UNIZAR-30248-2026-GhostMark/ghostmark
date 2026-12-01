@@ -41,7 +41,7 @@ class AceptacionReportesTest {
     private List<Jugador> jugadores;
 
     @BeforeEach
-    void arrancarUnaPartidaConTresJugadores() {
+    void arrancarUnaPartidaConCuatroJugadores() {
         master = registrar();
         Instant inicio = Instant.now().plus(Duration.ofDays(1));
         var creada = given().port(puerto).auth().oauth2(master.token())
@@ -53,7 +53,8 @@ class AceptacionReportesTest {
                 .post("/api/v1/partidas").then().statusCode(201).extract();
         partidaId = creada.path("id");
         String codigo = creada.path("codigoInvitacion");
-        jugadores = List.of(inscribir(codigo), inscribir(codigo), inscribir(codigo));
+        jugadores = List.of(inscribir(codigo), inscribir(codigo), inscribir(codigo),
+                inscribir(codigo));
         given().port(puerto).auth().oauth2(master.token())
                 .post(PARTIDA + "/arranque", partidaId).then().statusCode(200);
     }
@@ -104,6 +105,28 @@ class AceptacionReportesTest {
                 .body("[0].aliasReportado", equalTo(reportado.cuenta().alias()))
                 .body("[0].texto", equalTo(texto))
                 .body("[0].visto", equalTo(false));
+    }
+
+    @Test
+    void criterio1QuienAbandonoOFueExpulsadoTambienReportaUnaConducta() {
+        // Quedan dos vivos: con uno solo, la partida se cerraría.
+        Jugador abandona = jugadores.get(0);
+        Jugador expulsado = jugadores.get(1);
+        Jugador reportado = jugadores.get(2);
+        given().port(puerto).auth().oauth2(abandona.cuenta().token())
+                .post(PARTIDA + "/abandono", partidaId).then().statusCode(204);
+        given().port(puerto).auth().oauth2(master.token()).contentType(ContentType.JSON)
+                .body(Map.of("inscripcionId", expulsado.inscripcionId()))
+                .post(PARTIDA + "/expulsiones", partidaId).then().statusCode(204);
+
+        reportar(abandona.cuenta(), reporteDeConducta(reportado, "Por eso me fui"));
+        reportar(expulsado.cuenta(), reporteDeConducta(reportado, "No fui yo"));
+
+        comprobarPendientes(2);
+        reportesDelMaster().body("size()", equalTo(2))
+                .body("aliasAutor", containsInAnyOrder(abandona.cuenta().alias(),
+                        expulsado.cuenta().alias()))
+                .body("aliasReportado", everyItem(equalTo(reportado.cuenta().alias())));
     }
 
     @Test
