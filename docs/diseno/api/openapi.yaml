@@ -1330,7 +1330,7 @@ components:
         carta: { $ref: '#/components/schemas/Carta' }
     DisputaAbierta:
       type: boolean
-      description: Verdadero si quien llama es el cazador o la víctima de una disputa abierta de esta partida
+      description: Verdadero si quien llama es el cazador o la víctima de una disputa abierta de esta partida y no la ha abandonado ni lo han expulsado
     DisputasPorArbitrar:
       type: integer
       minimum: 0

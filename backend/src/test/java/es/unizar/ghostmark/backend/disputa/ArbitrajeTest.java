@@ -243,6 +243,38 @@ class ArbitrajeTest {
         comprobarIndicadores(victima, mesa, true, 0);
     }
 
+    @Test
+    void aQuienSeFueNoSeLeMarcaUnaDisputaQueYaNoPuedeVer() {
+        Mesa mesa = preparar(false, 4);
+        Persona cazador = mesa.jugadores().getFirst();
+        UUID victimaId = objetivo(inscrito(mesa, cazador));
+        eliminar(cazador, mesa, victimaId, "FUERA").then().statusCode(200);
+        given().port(puerto).auth().oauth2(cazador.token())
+                .post("/api/v1/partidas/{id}/abandono", mesa.id()).then().statusCode(204);
+        Persona victima = persona(mesa, victimaId);
+        abrir(victima, mesa, "ELIMINACION", "No fue limpio.").then().statusCode(201);
+
+        comprobarIndicadoresLista(cazador, mesa, false, 0);
+        comprobarIndicadores(victima, mesa, true, 0);
+        comprobarIndicadoresLista(mesa.master(), mesa, false, 1);
+    }
+
+    @Test
+    void unEliminadoSorteadoComoArbitroTambienLoVeEnLaCarta() {
+        Mesa mesa = preparar(true, 3);
+        Persona cazador = mesa.jugadores().stream()
+                .filter(jugador -> !jugador.equals(mesa.master())
+                        && !objetivo(inscrito(mesa, jugador))
+                                .equals(inscrito(mesa, mesa.master())))
+                .findFirst().orElseThrow();
+        UUID eliminado = objetivo(inscrito(mesa, cazador));
+        eliminar(cazador, mesa, eliminado, "FUERA").then().statusCode(200);
+        UUID disputa = abrirNegativa(mesa.master(), mesa);
+
+        assertEquals(eliminado, arbitroActual(disputa));
+        comprobarIndicadores(persona(mesa, eliminado), mesa, false, 1);
+    }
+
     private Mesa preparar(boolean masterJuega, int numJugadores) {
         Persona master = registrar();
         Instant inicio = Instant.now().plus(Duration.ofDays(1));

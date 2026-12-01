@@ -48,9 +48,11 @@ public class DisputaRepository {
                 cuentaId, cuentaId, masterId);
     }
 
+    /** A quien ya se fue no se le marca la suya: no puede verla ni responderla (12a). */
     public ResumenDisputas resumen(UUID partidaId, UUID cuentaId) {
         return jdbc.queryForObject("""
-                select coalesce(bool_or(?::uuid in (c.cuenta_id, v.cuenta_id)), false)
+                select coalesce(bool_or(?::uuid in (c.cuenta_id, v.cuenta_id)
+                               and jp.estado in ('VIVO', 'ELIMINADO')), false)
                            as disputa_abierta,
                        count(*) filter (where ?::uuid = case when d.arbitro_id is null
                            then p.master_id else a.cuenta_id end) as por_arbitrar
@@ -59,10 +61,12 @@ public class DisputaRepository {
                 join inscripcion c on c.id = d.cazador_id
                 join inscripcion v on v.id = d.victima_id
                 left join inscripcion a on a.id = d.arbitro_id
+                left join inscripcion yo on yo.partida_id = d.partida_id and yo.cuenta_id = ?
+                left join jugador_partida jp on jp.inscripcion_id = yo.id
                 where d.partida_id = ? and d.estado = 'ABIERTA'
                 """, (fila, numero) -> new ResumenDisputas(
                         fila.getBoolean("disputa_abierta"), fila.getInt("por_arbitrar")),
-                cuentaId, cuentaId, partidaId);
+                cuentaId, cuentaId, cuentaId, partidaId);
     }
 
     public Optional<Jugador> jugador(UUID partidaId, UUID inscripcionId) {
