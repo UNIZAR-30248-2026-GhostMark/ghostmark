@@ -7,11 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import es.unizar.ghostmark.backend.TestcontainersConfiguration;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
+import io.restassured.specification.RequestSpecification;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,6 +44,9 @@ class SalidaTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    ServicioCierre cierre;
 
     @MockitoBean
     Clock reloj;
@@ -230,6 +235,236 @@ class SalidaTest {
         assertEquals("CUENTA_BORRADA", ultimoEvento(mesa, "JUGADOR_ABANDONA", "motivo"));
         feed(mesa, mesa.master().token()).then().statusCode(200)
                 .body("[0].tipo", equalTo("ABANDONO")).body("[0].alias", nullValue());
+    }
+
+    @Test
+    void quienYaSeFueNoReviveAlAnularLaCadenaPeroSuEliminacionSePierde() {
+        Mesa mesa = preparar(5, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID primera = objetivo(cazador);
+        eliminar(mesa, cazador, primera);
+        UUID segunda = objetivo(cazador);
+        eliminar(mesa, cazador, segunda);
+        abandonar(mesa, segunda).then().statusCode(204);
+
+        String disputa = abrir(mesa, primera, "ELIMINACION");
+        decidir(mesa, disputa, "VICTIMA");
+
+        assertEquals("VIVO", estado(primera));
+        assertEquals("ABANDONADO", estado(segunda));
+        assertNull(mision(segunda));
+        assertEquals(0, entero("eliminaciones", cazador));
+        comprobarCiclo(mesa, 4);
+        feed(mesa, mesa.master().token()).then().statusCode(200)
+                .body("findAll { it.tipo == 'ANULACION' }.alias",
+                        equalTo(List.of(persona(mesa, primera).alias())));
+    }
+
+    @Test
+    void expulsarAlCazadorConLaCadenaAbiertaNoReviveAQuienYaSeFue() {
+        Mesa mesa = preparar(5, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID primera = objetivo(cazador);
+        eliminar(mesa, cazador, primera);
+        UUID segunda = objetivo(cazador);
+        eliminar(mesa, cazador, segunda);
+        abandonar(mesa, segunda).then().statusCode(204);
+        abrir(mesa, primera, "ELIMINACION");
+
+        expulsar(mesa, mesa.master().token(), cazador.toString()).then().statusCode(204);
+
+        assertEquals("VIVO", estado(primera));
+        assertEquals("ABANDONADO", estado(segunda));
+        comprobarCiclo(mesa, 3);
+    }
+
+    @Test
+    void elUnicoVivoVuelveATenerMisionSiLaVictimaRevive() {
+        for (boolean abandona : List.of(true, false)) {
+            Mesa mesa = preparar(3, false);
+            UUID cazador = mesa.inscritos().getFirst();
+            UUID victima = objetivo(cazador);
+            eliminar(mesa, cazador, victima);
+            UUID solo = objetivo(cazador);
+            if (abandona) {
+                abandonar(mesa, cazador).then().statusCode(204);
+            } else {
+                eliminar(mesa, solo, cazador);
+            }
+            assertNull(objetivo(solo));
+            assertNull(mision(solo));
+
+            decidir(mesa, abrir(mesa, victima, "ELIMINACION"), "VICTIMA");
+
+            comprobarCiclo(mesa, 2);
+            assertNotNull(mision(victima));
+            assertNotNull(mision(solo));
+            assertNotEquals(mision(victima), mision(solo));
+        }
+    }
+
+    @Test
+    void quienEstaFueraNiEliminaNiAbreNiRespondeNiVeDisputas() {
+        Mesa mesa = preparar(5, true);
+        UUID master = mesa.inscritos().getFirst();
+        UUID victima = objetivo(master);
+        eliminar(mesa, master, victima);
+        UUID jugador = objetivo(master);
+        UUID otra = objetivo(jugador);
+        eliminar(mesa, jugador, otra);
+        abandonar(mesa, jugador).then().statusCode(204);
+        abandonar(mesa, master).then().statusCode(204);
+        String deMaster = abrir(mesa, victima, "ELIMINACION");
+        String deJugador = abrir(mesa, otra, "ELIMINACION");
+
+        String fuera = token(mesa, jugador);
+        peticion(fuera, Map.of("codigo", "123456", "resultadoZona", "FUERA"))
+                .post(PARTIDA + "/eliminaciones", mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+        peticion(fuera, Map.of("tipo", "NEGATIVA", "texto", "No fue así."))
+                .post(PARTIDA + "/disputas", mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+        peticion(fuera, Map.of("texto", "Sí fue."))
+                .post(PARTIDA + "/disputas/" + deJugador + "/respuesta", mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+        given().port(puerto).auth().oauth2(fuera)
+                .get(PARTIDA + "/disputas/" + deJugador, mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+        // El máster que jugaba sigue viendo las disputas, pero no responde la suya.
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .get(PARTIDA + "/disputas/" + deMaster, mesa.id())
+                .then().statusCode(200).body("puedoResponder", equalTo(false));
+        peticion(mesa.master().token(), Map.of("texto", "Sí fue."))
+                .post(PARTIDA + "/disputas/" + deMaster + "/respuesta", mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+    }
+
+    @Test
+    void elHerederoBloqueadoPorFallosQuedaLibre() {
+        Mesa mesa = preparar(4, false);
+        UUID saliente = mesa.inscritos().getFirst();
+        UUID cazador = cazadorDe(saliente);
+        jdbc.update("update jugador_partida set bloqueado_hasta = ? where inscripcion_id = ?",
+                OffsetDateTime.ofInstant(reloj.instant().plusSeconds(60), ZoneOffset.UTC),
+                cazador);
+
+        abandonar(mesa, saliente).then().statusCode(204);
+
+        assertNull(jdbc.queryForObject("select bloqueado_hasta from jugador_partida"
+                + " where inscripcion_id = ?", OffsetDateTime.class, cazador));
+    }
+
+    @Test
+    void siQuedanDosYUnoAbandonaElOtroGana() {
+        Mesa mesa = preparar(3, false);
+        UUID queda = mesa.inscritos().getFirst();
+        abandonar(mesa, objetivo(queda)).then().statusCode(204);
+        abandonar(mesa, objetivo(queda)).then().statusCode(204);
+
+        assertNull(objetivo(queda));
+        assertNull(mision(queda));
+        assertNull(ultimoEvento(mesa, "JUGADOR_ABANDONA", "objetivoHeredadoId"));
+        assertTrue(cierre.aplicarCierre(mesa.id(), reloj.instant()));
+        assertEquals("ULTIMO_SUPERVIVIENTE", ultimoEvento(mesa, "PARTIDA_CERRADA", "motivo"));
+        assertTrue(ultimoEvento(mesa, "PARTIDA_CERRADA", "ganadores")
+                .contains(queda.toString()));
+    }
+
+    @Test
+    void desdeLaFechaDeFinNadieSale() {
+        Mesa mesa = preparar(3, false);
+        // Con una disputa abierta la partida no se cierra sola al llegar la fecha de fin.
+        UUID jugador = mesa.inscritos().getFirst();
+        abrir(mesa, jugador, "NEGATIVA");
+        OffsetDateTime fin = OffsetDateTime.ofInstant(reloj.instant(), ZoneOffset.UTC);
+        jdbc.update("update partida set inicio_en = ?, fin_en = ? where id = ?",
+                fin.minusDays(2), fin, mesa.id());
+
+        abandonar(mesa, jugador).then().statusCode(409)
+                .body("codigo", equalTo("PARTIDA_NO_EN_JUEGO"));
+        expulsar(mesa, mesa.master().token(), jugador.toString()).then().statusCode(409)
+                .body("codigo", equalTo("PARTIDA_NO_EN_JUEGO"));
+        given().port(puerto).auth().oauth2(token(mesa, jugador))
+                .delete("/api/v1/cuentas/yo").then().statusCode(204);
+        assertEquals("VIVO", estado(jugador));
+    }
+
+    @Test
+    void elUnicoVivoQueBorraSuCuentaSigueVivo() {
+        Mesa mesa = preparar(3, false);
+        UUID jugador = mesa.inscritos().getFirst();
+        eliminar(mesa, jugador, objetivo(jugador));
+        eliminar(mesa, jugador, objetivo(jugador));
+
+        given().port(puerto).auth().oauth2(token(mesa, jugador))
+                .delete("/api/v1/cuentas/yo").then().statusCode(204);
+
+        assertEquals("VIVO", estado(jugador));
+        assertEquals(0, eventos(mesa, "JUGADOR_ABANDONA"));
+    }
+
+    @Test
+    void elSorteoNoEligeANadieQueEsteFuera() {
+        // Cuatro jugadores con el máster: solo hay dos candidatos para arbitrar su negativa.
+        for (int i = 0; i < 5; i++) {
+            Mesa mesa = preparar(4, true);
+            UUID master = mesa.inscritos().getFirst();
+            UUID negado = objetivo(master);
+            List<UUID> candidatos = mesa.inscritos().stream()
+                    .filter(id -> !id.equals(master) && !id.equals(negado)).toList();
+            abandonar(mesa, candidatos.getFirst()).then().statusCode(204);
+            UUID disputa = UUID.fromString(abrir(mesa, master, "NEGATIVA"));
+            assertEquals(candidatos.getLast(), arbitro(disputa));
+
+            abandonar(mesa, candidatos.getLast()).then().statusCode(204);
+            assertNull(arbitro(disputa));
+            assertEquals("ABIERTA", campoDisputa(disputa.toString(), "estado"));
+        }
+    }
+
+    @Test
+    void quienSeVaConservaSusEliminacionesYLaHoraEnQueLoEliminaron() {
+        Mesa mesa = preparar(4, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID victima = objetivo(cazador);
+        eliminar(mesa, cazador, victima);
+        expulsar(mesa, mesa.master().token(), cazador.toString()).then().statusCode(204);
+        expulsar(mesa, mesa.master().token(), victima.toString()).then().statusCode(204);
+
+        assertEquals(1, entero("eliminaciones", cazador));
+        assertNotNull(jdbc.queryForObject("select eliminado_en from jugador_partida"
+                + " where inscripcion_id = ?", OffsetDateTime.class, victima));
+    }
+
+    @Test
+    void elMasterQueJuegaYAbandonaSigueSiendoMaster() {
+        Mesa mesa = preparar(4, true);
+        UUID master = mesa.inscritos().getFirst();
+        abandonar(mesa, master).then().statusCode(204);
+        String token = mesa.master().token();
+
+        given().port(puerto).auth().oauth2(token).get(PARTIDA + "/yo/carta", mesa.id())
+                .then().statusCode(409).body("codigo", equalTo("JUGADOR_FUERA"));
+        feed(mesa, token).then().statusCode(200);
+        given().port(puerto).auth().oauth2(token).get(PARTIDA + "/disputas", mesa.id())
+                .then().statusCode(200);
+        expulsar(mesa, token, mesa.inscritos().get(1).toString()).then().statusCode(204);
+    }
+
+    private UUID arbitro(UUID disputa) {
+        return jdbc.queryForObject("select arbitro_id from disputa where id = ?", UUID.class,
+                disputa);
+    }
+
+    private RequestSpecification peticion(String token, Map<String, Object> cuerpo) {
+        return given().port(puerto).auth().oauth2(token).contentType(ContentType.JSON)
+                .body(cuerpo);
+    }
+
+    private void decidir(Mesa mesa, String disputa, String razon) {
+        peticion(mesa.master().token(), Map.of("razon", razon))
+                .post(PARTIDA + "/disputas/" + disputa + "/decision", mesa.id())
+                .then().statusCode(200);
     }
 
     private Response abandonar(Mesa mesa, UUID inscripcionId) {

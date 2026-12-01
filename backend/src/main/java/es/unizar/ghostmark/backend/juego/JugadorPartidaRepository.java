@@ -135,11 +135,12 @@ public class JugadorPartidaRepository {
                 UUID.class, partidaId);
     }
 
-    public void revivir(UUID partidaId, UUID inscripcionId) {
-        jdbc.update("update jugador_partida set estado = 'VIVO', eliminado_en = null,"
+    /** Falso si no estaba eliminado: quien abandonó o fue expulsado no revive (R12-95). */
+    public boolean revivir(UUID partidaId, UUID inscripcionId) {
+        return jdbc.update("update jugador_partida set estado = 'VIVO', eliminado_en = null,"
                         + " intentos_fallidos = 0, bloqueado_hasta = null"
                         + " where partida_id = ? and inscripcion_id = ? and estado = 'ELIMINADO'",
-                partidaId, inscripcionId);
+                partidaId, inscripcionId) == 1;
     }
 
     public void restarEliminaciones(UUID partidaId, UUID inscripcionId, int cuantas) {

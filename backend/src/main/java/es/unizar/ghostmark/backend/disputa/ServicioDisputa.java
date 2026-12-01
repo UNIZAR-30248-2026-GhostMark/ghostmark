@@ -107,6 +107,9 @@ public class ServicioDisputa {
         if (implicado == null && !arbitro) {
             throw new PartidaNoEncontradaException();
         }
+        if (implicado != null) {
+            disputas.estadoJugador(partidaId, implicado).ifPresent(this::comprobarDentro);
+        }
         UUID responde = "ELIMINACION".equals(disputa.tipo()) ? disputa.cazadorId()
                 : disputa.victimaId();
         if (!responde.equals(implicado)) {

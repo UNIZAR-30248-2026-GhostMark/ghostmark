@@ -64,8 +64,9 @@ public class ServicioAnulacion {
         List<Eliminacion> anuladas = cadena(partidaId, cazadorId, disputada.get().secuencia());
         List<UUID> revividos = new ArrayList<>();
         for (Eliminacion anulada : anuladas) {
-            jugadores.revivir(partidaId, anulada.victimaId());
-            revividos.add(anulada.victimaId());
+            if (jugadores.revivir(partidaId, anulada.victimaId())) {
+                revividos.add(anulada.victimaId());
+            }
         }
         jugadores.restarEliminaciones(partidaId, cazadorId, anuladas.size());
         disputas.cerrarPorAnulacion(partidaId, anuladas.stream()
