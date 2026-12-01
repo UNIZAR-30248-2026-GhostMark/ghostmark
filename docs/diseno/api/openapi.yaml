@@ -217,7 +217,10 @@ paths:
       tags: [partida]
       operationId: listarMisPartidas
       summary: Mis partidas (pestaña «Partidas»)
-      description: Las partidas en las que soy máster o estoy inscrito, de cualquier estado.
+      description: |
+        Las partidas en las que soy máster o estoy inscrito, de cualquier estado. Primero la partida a la que me
+        uní o que creé más tarde (R12-50): por mi inscripción o, si soy el máster y no juego, por la creación de la
+        partida, de la más reciente a la más antigua. La app conserva este orden dentro de cada grupo.
       responses:
         '200':
           description: Lista de partidas

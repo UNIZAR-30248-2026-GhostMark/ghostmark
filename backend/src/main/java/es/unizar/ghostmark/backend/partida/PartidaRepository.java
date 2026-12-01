@@ -21,7 +21,9 @@ public interface PartidaRepository extends JpaRepository<Partida, UUID> {
 
     @Query(value = "select p.* from partida p where p.master_id = :cuentaId or exists"
             + " (select 1 from inscripcion i where i.partida_id = p.id and i.cuenta_id = :cuentaId)"
-            + " order by p.creada_en, p.id", nativeQuery = true)
+            + " order by coalesce((select i.inscrita_en from inscripcion i"
+            + " where i.partida_id = p.id and i.cuenta_id = :cuentaId), p.creada_en) desc,"
+            + " p.id desc", nativeQuery = true)
     List<Partida> visiblesPara(UUID cuentaId);
 
     List<Partida> findByMasterId(UUID masterId);

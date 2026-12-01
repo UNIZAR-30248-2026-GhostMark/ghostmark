@@ -14,7 +14,10 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -200,6 +203,42 @@ class PartidaTest {
     }
 
     @Test
+    void misPartidasVanDeLaUltimaALaQueMeUniALaPrimera() {
+        String jugador = registrar(aliasNuevo(), aliasNuevo() + "@example.com");
+        Response biblioteca = crear(registrar(aliasNuevo(), aliasNuevo() + "@example.com"),
+                configuracion("Killer Biblioteca")).then().statusCode(201).extract().response();
+        Response eina = crear(registrar(aliasNuevo(), aliasNuevo() + "@example.com"),
+                configuracion("Killer EINA")).then().statusCode(201).extract().response();
+        Map<String, Object> propia = configuracion("Killer Propio");
+        propia.put("masterJuega", false);
+        String mia = crear(jugador, propia).then().statusCode(201).extract().path("id");
+        for (Response partida : List.of(biblioteca, eina)) {
+            given().port(puerto).auth().oauth2(jugador).contentType(ContentType.JSON)
+                    .body(Map.of("codigo", partida.<String>path("codigoInvitacion"),
+                            "aceptaNormas", true))
+                    .post("/api/v1/inscripciones").then().statusCode(201);
+        }
+        Instant ahora = Instant.now();
+        jdbc.update("update partida set creada_en = ? where id = ?",
+                OffsetDateTime.ofInstant(ahora.minus(Duration.ofDays(9)), ZoneOffset.UTC),
+                UUID.fromString(biblioteca.path("id")));
+        jdbc.update("update partida set creada_en = ? where id = ?",
+                OffsetDateTime.ofInstant(ahora.minus(Duration.ofDays(3)), ZoneOffset.UTC),
+                UUID.fromString(mia));
+        jdbc.update("update inscripcion set inscrita_en = ? where partida_id = ?"
+                + " and cuenta_id is not null and id <> all(select id from inscripcion"
+                + " where partida_id = ? and cuenta_id = (select master_id from partida"
+                + " where id = ?))", OffsetDateTime.ofInstant(ahora.minus(Duration.ofDays(7)),
+                ZoneOffset.UTC), UUID.fromString(eina.path("id")),
+                UUID.fromString(eina.path("id")), UUID.fromString(eina.path("id")));
+
+        given().port(puerto).auth().oauth2(jugador).get("/api/v1/cuentas/yo/partidas")
+                .then().statusCode(200)
+                .body("nombre", equalTo(List.of("Killer Biblioteca", "Killer Propio",
+                        "Killer EINA")));
+    }
+
+    @Test
     void misPartidasSinTokenDa401() {
         given()
                 .port(puerto)
@@ -232,6 +271,10 @@ class PartidaTest {
         cuerpo.put("entradasTardias", false);
         cuerpo.put("masterJuega", true);
         return cuerpo;
+    }
+
+    private static String aliasNuevo() {
+        return "o_" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     }
 
     private String registrar(String alias, String email) {
