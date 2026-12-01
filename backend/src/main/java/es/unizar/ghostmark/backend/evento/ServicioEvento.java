@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -13,9 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ServicioEvento {
 
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher publicador;
 
-    public ServicioEvento(JdbcTemplate jdbc) {
+    public ServicioEvento(JdbcTemplate jdbc, ApplicationEventPublisher publicador) {
         this.jdbc = jdbc;
+        this.publicador = publicador;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -28,5 +31,6 @@ public class ServicioEvento {
                         + " from evento where partida_id = ?",
                 UUID.randomUUID(), partidaId, tipo, datos,
                 OffsetDateTime.ofInstant(ahora, ZoneOffset.UTC), partidaId);
+        publicador.publishEvent(new EventoGuardado(partidaId, tipo, datos, ahora));
     }
 }
