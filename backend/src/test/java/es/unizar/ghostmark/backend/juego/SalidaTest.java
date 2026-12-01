@@ -365,9 +365,10 @@ class SalidaTest {
         assertNull(mision(queda));
         assertNull(ultimoEvento(mesa, "JUGADOR_ABANDONA", "objetivoHeredadoId"));
         assertTrue(cierre.aplicarCierre(mesa.id(), reloj.instant()));
-        assertEquals("ULTIMO_SUPERVIVIENTE", ultimoEvento(mesa, "PARTIDA_CERRADA", "motivo"));
-        assertTrue(ultimoEvento(mesa, "PARTIDA_CERRADA", "ganadores")
-                .contains(queda.toString()));
+        Map<String, Object> resumen = jdbc.queryForMap("select motivo, ganadores::text as ganadores"
+                + " from resumen_partida where partida_id = ?", mesa.id());
+        assertEquals("ULTIMO_SUPERVIVIENTE", resumen.get("motivo"));
+        assertTrue(resumen.get("ganadores").toString().contains(queda.toString()));
     }
 
     @Test

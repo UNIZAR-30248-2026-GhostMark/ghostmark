@@ -4,17 +4,22 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import es.unizar.ghostmark.backend.TestcontainersConfiguration;
 import io.restassured.http.ContentType;
+import io.restassured.path.json.JsonPath;
 import io.restassured.response.Response;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -27,6 +32,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import tools.jackson.databind.json.JsonMapper;
 
 @Import(TestcontainersConfiguration.class)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -168,6 +174,367 @@ class WrappedTest {
                 .body("misCifras.puesto", equalTo(1));
     }
 
+    @Test
+    void conLaCuentaBorradaElWrappedDeLosDemasSigueYSuAliasEsNulo() {
+        Mesa mesa = preparar(3, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID victima = objetivo(cazador);
+        eliminar(mesa, cazador, victima);
+        eliminar(mesa, cazador, objetivo(cazador));
+        Instant cierre = inicio.plus(Duration.ofMinutes(12));
+        fijar(cierre);
+        tarea.revisar(cierre);
+        wrapped(mesa, token(mesa, victima)).then().statusCode(200)
+                .body("resultado.tipo", equalTo("SUPERVIVIENTE"))
+                .body("resultado.motivo", equalTo("ULTIMO_SUPERVIVIENTE"))
+                .body("resultado.eliminaciones", equalTo(2));
+
+        borrarCuenta(token(mesa, cazador));
+        borrarCuenta(mesa.master().token());
+
+        wrapped(mesa, token(mesa, victima)).then().statusCode(200)
+                .body("podio[0].alias", nullValue())
+                .body("masRapida.aliasCazador", nullValue())
+                .body("masRapida.aliasVictima", equalTo(persona(mesa, victima).alias()))
+                .body("resultado.aliasGanadores[0]", nullValue());
+    }
+
+    @Test
+    void unaPartidaQueNoSePuedeResumirNoFrenaALasDemas() {
+        List<Mesa> mesas = new ArrayList<>(List.of(preparar(3, false), preparar(3, false)));
+        mesas.sort(Comparator.comparing(mesa -> mesa.id().toString()));
+        Mesa rota = mesas.getFirst();
+        Mesa sana = mesas.getLast();
+        try {
+            darPorCerrada(rota, "MOTIVO_QUE_NO_EXISTE");
+            darPorCerrada(sana, "MASTER");
+
+            tarea.revisar(Instant.now());
+
+            assertEquals(0, contar("resumen_partida", rota.id()));
+            assertTrue(contar("evento", rota.id()) > 0);
+            assertEquals(1, contar("resumen_partida", sana.id()));
+        } finally {
+            jdbc.update("delete from partida where id = ?", rota.id());
+        }
+    }
+
+    @Test
+    void unaPartidaQueNoSePuedeCerrarSigueEnJuegoYNoFrenaALasDemas() {
+        List<Mesa> mesas = new ArrayList<>(List.of(preparar(3, false), preparar(3, false)));
+        mesas.sort(Comparator.comparing(mesa -> mesa.id().toString()));
+        Mesa rota = mesas.getFirst();
+        Mesa sana = mesas.getLast();
+        Instant fin = inicio.plus(Duration.ofDays(30));
+        try {
+            jdbc.update("update evento set datos = '{\"orden\":[\"no-es-un-id\"]}'::jsonb"
+                    + " where partida_id = ? and tipo = 'CICLO_FORMADO'", rota.id());
+            for (Mesa mesa : mesas) {
+                jdbc.update("update partida set inicio_en = ?, fin_en = ? where id = ?",
+                        fecha(fin.minus(Duration.ofDays(2))), fecha(fin), mesa.id());
+            }
+            fijar(fin);
+
+            tarea.revisar(fin);
+
+            assertEquals("EN_JUEGO", estadoPartida(rota));
+            assertTrue(contar("evento", rota.id()) > 0);
+            assertEquals("CERRADA", estadoPartida(sana));
+        } finally {
+            jdbc.update("delete from partida where id = ?", rota.id());
+        }
+    }
+
+    @Test
+    void lasMisionesDeIaSeGuardanComoTextoYSoloQuedanLosReportesDeLaBiblioteca() {
+        Mesa mesa = preparar(3, false);
+        UUID jugador = mesa.inscritos().getFirst();
+        UUID otro = objetivo(jugador);
+        UUID deIa = UUID.randomUUID();
+        jdbc.update("insert into mision (id, texto, activa, partida_id, estado, tanda,"
+                + " revisada_en, creada_en) values (?, ?, true, ?, 'APROBADA', 1, now(), now())",
+                deIa, "Que te dibuje un fantasma", mesa.id());
+        UUID deBiblioteca = mision(otro);
+        jdbc.update("update evento set datos = replace(datos::text, ?, ?)::jsonb"
+                + " where partida_id = ? and tipo = 'MISIONES_REPARTIDAS'",
+                mision(jugador).toString(), deIa.toString(), mesa.id());
+        jdbc.update("update jugador_partida set mision_id = ? where inscripcion_id = ?", deIa,
+                jugador);
+        UUID conservado = reportar(mesa, otro, "MISION", null, deBiblioteca);
+        UUID deMisionIa = reportar(mesa, jugador, "MISION", null, deIa);
+        UUID deJugador = reportar(mesa, jugador, "JUGADOR", otro, null);
+
+        cerrar(mesa);
+
+        assertEquals(0, contar("reporte", mesa.id()));
+        assertEquals(0, contar("mision", mesa.id()));
+        assertEquals(List.of(conservado), jdbc.queryForList("select id from reporte_biblioteca"
+                + " where id in (?, ?, ?)", UUID.class, conservado, deMisionIa, deJugador));
+        wrapped(mesa, token(mesa, jugador)).then().statusCode(200)
+                .body("misCifras.misiones", equalTo(List.of("Que te dibuje un fantasma")));
+    }
+
+    @Test
+    void unaEliminacionAnuladaNoCuentaYElRevividoLlegaAlCierre() {
+        Mesa mesa = preparar(4, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID victima = objetivo(cazador);
+        fijar(inicio.plusSeconds(10));
+        eliminar(mesa, cazador, victima);
+        fijar(inicio.plusSeconds(20));
+        anular(mesa, victima);
+        fijar(inicio.plusSeconds(1000));
+        cerrar(mesa);
+
+        wrapped(mesa, token(mesa, cazador)).then().statusCode(200)
+                .body("masRapida", nullValue())
+                .body("misCifras.eliminaciones", equalTo(0))
+                .body("misCifras.misiones.size()", equalTo(3));
+        wrapped(mesa, token(mesa, victima)).then().statusCode(200)
+                .body("misCifras.estadoFinal", equalTo("VIVO"))
+                .body("misCifras.segundosVivo", equalTo(1000))
+                .body("misCifras.misiones.size()", equalTo(2));
+        assertEquals(Map.of("numJugadores", 4, "duracionSegundos", 1000, "eliminaciones", 0,
+                "anulaciones", 1, "abandonos", 0, "expulsiones", 0, "misionesRepartidas", 7,
+                "misionesCumplidas", 0), cifras(mesa));
+    }
+
+    @Test
+    void aQuienSeFueYLeAnulanSuEliminacionLeCuentaHastaSuSalida() {
+        Mesa mesa = preparar(5, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID primera = objetivo(cazador);
+        fijar(inicio.plusSeconds(10));
+        eliminar(mesa, cazador, primera);
+        UUID segunda = objetivo(cazador);
+        fijar(inicio.plusSeconds(20));
+        eliminar(mesa, cazador, segunda);
+        fijar(inicio.plusSeconds(50));
+        abandonar(mesa, segunda);
+        fijar(inicio.plusSeconds(60));
+        anular(mesa, primera);
+        fijar(inicio.plusSeconds(1000));
+        cerrar(mesa);
+
+        wrapped(mesa, token(mesa, segunda)).then().statusCode(200)
+                .body("misCifras.estadoFinal", equalTo("ABANDONADO"))
+                .body("misCifras.segundosVivo", equalTo(50));
+    }
+
+    @Test
+    void aUnEliminadoQueAbandonaLeCuentaHastaSuEliminacion() {
+        Mesa mesa = preparar(4, false);
+        UUID cazador = mesa.inscritos().getFirst();
+        UUID victima = objetivo(cazador);
+        fijar(inicio.plusSeconds(30));
+        eliminar(mesa, cazador, victima);
+        fijar(inicio.plusSeconds(90));
+        abandonar(mesa, victima);
+        UUID expulsado = objetivo(cazador);
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("inscripcionId", expulsado.toString()))
+                .post(PARTIDA + "/expulsiones", mesa.id()).then().statusCode(204);
+        fijar(inicio.plusSeconds(1000));
+        cerrar(mesa);
+
+        wrapped(mesa, token(mesa, victima)).then().statusCode(200)
+                .body("misCifras.segundosVivo", equalTo(30));
+        wrapped(mesa, token(mesa, expulsado)).then().statusCode(200)
+                .body("misCifras.estadoFinal", equalTo("EXPULSADO"))
+                .body("misCifras.segundosVivo", equalTo(90));
+        given().port(puerto).auth().oauth2(token(mesa, expulsado))
+                .get("/api/v1/cuentas/yo/partidas").then().statusCode(200)
+                .body("find { it.id == '" + mesa.id() + "' }.miEstado", equalTo("EXPULSADO"));
+        assertEquals(1, cifras(mesa).get("abandonos"));
+        assertEquals(1, cifras(mesa).get("expulsiones"));
+        assertEquals(1, cifras(mesa).get("misionesCumplidas"));
+    }
+
+    @Test
+    void laMasRapidaCuentaDesdeQueRecibioElObjetivoAunqueSeRehagaElCiclo() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        // Al rehacer el ciclo le vuelve a tocar el mismo objetivo: cuenta desde el principio.
+        assertEquals(130, rapida(List.of(a, b, c), List.of(a, b, c), b));
+        // Si le toca otro y lo elimina, desde el ciclo nuevo.
+        assertEquals(30, rapida(List.of(a, b, c), List.of(a, c, b), c));
+    }
+
+    @Test
+    void losPuestosEmpatadosSeRepitenYQuienSeFueVaDetras() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        UUID d = UUID.randomUUID();
+        UUID e = UUID.randomUUID();
+        List<Map<String, Object>> puestos = ServicioResumen.clasificar(List.of(
+                new ServicioResumen.Fila(e, "ABANDONADO", 5, 900, true),
+                new ServicioResumen.Fila(d, "ELIMINADO", 1, 40, false),
+                new ServicioResumen.Fila(c, "ELIMINADO", 1, 50, false),
+                new ServicioResumen.Fila(b, "ELIMINADO", 1, 50, false),
+                new ServicioResumen.Fila(a, "VIVO", 2, 100, false)), List.of(a));
+        assertEquals(List.of(1, 2, 2, 4, 5), puestos.stream().map(p -> p.get("puesto")).toList());
+        assertEquals(d.toString(), puestos.get(3).get("inscripcionId"));
+        assertEquals(e.toString(), puestos.get(4).get("inscripcionId"));
+    }
+
+    @Test
+    void elDatoCuriosoEsLaPrimeraFranjaConMasEliminaciones() {
+        assertNull(ServicioResumen.datoCurioso(List.of(muerte("2026-12-01T09:30:00Z"))));
+        // En España es una hora más: 22:30 y 22:59 caen entre las 22:00 y las 00:00.
+        assertEquals(Map.of("desde", "22:00", "hasta", "00:00", "porcentaje", 67),
+                ServicioResumen.datoCurioso(List.of(muerte("2026-12-01T21:30:00Z"),
+                        muerte("2026-12-01T21:59:00Z"), muerte("2026-12-01T09:30:00Z"))));
+        assertEquals("10:00", ServicioResumen.datoCurioso(List.of(
+                muerte("2026-12-01T21:30:00Z"), muerte("2026-12-01T09:30:00Z"))).get("desde"));
+    }
+
+    @Test
+    void alCerrarSeBorranTambienLasZonasElHorarioCongeladoYLasDisputas() {
+        List<Map<String, Object>> franjas = List.of(Map.of("dia", 1, "horaInicio", "09:00"));
+        Mesa mesa = preparar(4, false, franjas);
+        UUID cazador = mesa.inscritos().getFirst();
+        String disputa = given().port(puerto).auth().oauth2(token(mesa, cazador))
+                .contentType(ContentType.JSON)
+                .body(Map.of("tipo", "NEGATIVA", "texto", "No me lo enseña."))
+                .post(PARTIDA + "/disputas", mesa.id()).then().statusCode(201)
+                .extract().path("id");
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("razon", "VICTIMA"))
+                .post(PARTIDA + "/disputas/" + disputa + "/decision", mesa.id())
+                .then().statusCode(200);
+        assertEquals(1, contar("disputa", mesa.id()));
+        assertEquals(1, contar("zona_segura", mesa.id()));
+        assertEquals(4, horarios(mesa));
+
+        cerrar(mesa);
+
+        assertEquals(0, contar("disputa", mesa.id()));
+        assertEquals(0, contar("zona_segura", mesa.id()));
+        assertEquals(0, horarios(mesa));
+    }
+
+    @Test
+    void laMisionMasDificilEsLaMasRepartidaDeLasQueNadieCumplio() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        UUID cumplida = UUID.randomUUID();
+        UUID heredada = UUID.randomUUID();
+        UUID otra = UUID.randomUUID();
+        // «cumplida» se reparte tres veces, pero se cumple; «heredada», dos, y nadie la cumple.
+        CalculoWrapped calculo = new CalculoWrapped(List.of(
+                evento("PARTIDA_ARRANCADA", Map.of(), 0),
+                evento("CICLO_FORMADO", Map.of("orden", List.of(a, b, c)), 0),
+                evento("MISIONES_REPARTIDAS", Map.of("asignaciones", List.of(
+                        Map.of("inscripcionId", a, "misionId", cumplida),
+                        Map.of("inscripcionId", b, "misionId", heredada),
+                        Map.of("inscripcionId", c, "misionId", otra))), 0),
+                evento("ELIMINACION_ANULADA", Map.of("anuladas", List.of(), "orden",
+                        List.of(a, b, c), "misiones", List.of(
+                        Map.of("inscripcionId", a, "misionId", cumplida),
+                        Map.of("inscripcionId", c, "misionId", cumplida))), 50),
+                evento("JUGADOR_ELIMINADO", Map.of("cazadorId", a, "victimaId", b, "misionId",
+                        cumplida, "objetivoHeredadoId", c, "misionHeredadaId", heredada), 60)));
+        assertEquals(3, calculo.vecesDe(cumplida));
+        assertEquals(2, calculo.vecesDe(heredada));
+        assertEquals(heredada, calculo.misionMasDificil());
+    }
+
+    private int horarios(Mesa mesa) {
+        return jdbc.queryForObject("select count(*) from franja_horario_inscripcion f"
+                + " join inscripcion i on i.id = f.inscripcion_id where i.partida_id = ?",
+                Integer.class, mesa.id());
+    }
+
+    private static CalculoWrapped.Muerte muerte(String hora) {
+        return new CalculoWrapped.Muerte(UUID.randomUUID(), UUID.randomUUID(),
+                Instant.parse(hora), 0);
+    }
+
+    private long rapida(List<UUID> orden, List<UUID> ordenNuevo, UUID victima) {
+        List<CalculoWrapped.Evento> eventos = List.of(
+                evento("PARTIDA_ARRANCADA", Map.of(), 0),
+                evento("CICLO_FORMADO", Map.of("orden", orden), 0),
+                evento("ELIMINACION_ANULADA", Map.of("anuladas", List.of(), "misiones",
+                        List.of(), "orden", ordenNuevo), 100),
+                evento("JUGADOR_ELIMINADO", Map.of("cazadorId", orden.getFirst(), "victimaId",
+                        victima), 130));
+        return new CalculoWrapped(eventos).masRapida().segundos();
+    }
+
+    private CalculoWrapped.Evento evento(String tipo, Map<String, Object> datos, int segundos) {
+        JsonMapper json = JsonMapper.shared();
+        return new CalculoWrapped.Evento(UUID.randomUUID(), tipo,
+                json.readTree(json.writeValueAsString(datos)), inicio.plusSeconds(segundos));
+    }
+
+    private void cerrar(Mesa mesa) {
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .post(PARTIDA + "/cierre", mesa.id()).then().statusCode(200);
+    }
+
+    private void abandonar(Mesa mesa, UUID jugador) {
+        given().port(puerto).auth().oauth2(token(mesa, jugador))
+                .post(PARTIDA + "/abandono", mesa.id()).then().statusCode(204);
+    }
+
+    private void anular(Mesa mesa, UUID victima) {
+        String disputa = given().port(puerto).auth().oauth2(token(mesa, victima))
+                .contentType(ContentType.JSON)
+                .body(Map.of("tipo", "ELIMINACION", "texto", "No fue así."))
+                .post(PARTIDA + "/disputas", mesa.id()).then().statusCode(201)
+                .extract().path("id");
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("razon", "VICTIMA"))
+                .post(PARTIDA + "/disputas/" + disputa + "/decision", mesa.id())
+                .then().statusCode(200);
+    }
+
+    private void borrarCuenta(String token) {
+        given().port(puerto).auth().oauth2(token).delete("/api/v1/cuentas/yo")
+                .then().statusCode(204);
+    }
+
+    private void darPorCerrada(Mesa mesa, String motivo) {
+        jdbc.update("insert into evento (id, partida_id, secuencia, tipo, datos, ocurrido_en)"
+                + " select ?, ?, max(secuencia) + 1, 'PARTIDA_CERRADA', ?::jsonb, now()"
+                + " from evento where partida_id = ?", UUID.randomUUID(), mesa.id(),
+                "{\"motivo\":\"" + motivo + "\",\"resultado\":\"EMPATE\",\"ganadores\":"
+                        + mesa.inscritos().stream().map(id -> "\"" + id + "\"").toList()
+                        + ",\"eliminaciones\":0}", mesa.id());
+        jdbc.update("update partida set estado = 'CERRADA' where id = ?", mesa.id());
+    }
+
+    private UUID reportar(Mesa mesa, UUID autor, String tipo, UUID reportado, UUID mision) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into reporte (id, partida_id, autor_id, tipo, reportado_id,"
+                + " mision_id, texto, creado_en) values (?, ?, ?, ?, ?, ?, 'Texto', now())", id,
+                mesa.id(), autor, tipo, reportado, mision);
+        return id;
+    }
+
+    private Map<String, Object> cifras(Mesa mesa) {
+        String cifras = jdbc.queryForObject("select cifras::text from resumen_partida"
+                + " where partida_id = ?", String.class, mesa.id());
+        return JsonPath.from(cifras).getMap("");
+    }
+
+    private String estadoPartida(Mesa mesa) {
+        return jdbc.queryForObject("select estado from partida where id = ?", String.class,
+                mesa.id());
+    }
+
+    private UUID mision(UUID jugador) {
+        return jdbc.queryForObject("select mision_id from jugador_partida"
+                + " where inscripcion_id = ?", UUID.class, jugador);
+    }
+
+    private static OffsetDateTime fecha(Instant instante) {
+        return OffsetDateTime.ofInstant(instante, ZoneOffset.UTC);
+    }
+
     private Response wrapped(Mesa mesa, String token) {
         return given().port(puerto).auth().oauth2(token).get(PARTIDA + "/wrapped", mesa.id());
     }
@@ -184,6 +551,11 @@ class WrappedTest {
     }
 
     private Mesa preparar(int numJugadores, boolean masterJuega) {
+        return preparar(numJugadores, masterJuega, List.of());
+    }
+
+    private Mesa preparar(int numJugadores, boolean masterJuega,
+            List<Map<String, Object>> franjas) {
         Persona master = registrar();
         Instant arranque = inicio.plus(Duration.ofDays(1));
         Response creada = given().port(puerto).auth().oauth2(master.token())
@@ -193,9 +565,22 @@ class WrappedTest {
                         "entradasTardias", false, "masterJuega", masterJuega))
                 .post("/api/v1/partidas").then().statusCode(201).extract().response();
         UUID id = UUID.fromString(creada.path("id"));
+        if (!franjas.isEmpty()) {
+            List<Map<String, Object>> puntos = List.of(Map.of("lat", 41.6834, "lon", -0.8892),
+                    Map.of("lat", 41.6834, "lon", -0.8884), Map.of("lat", 41.6840, "lon", -0.8884),
+                    Map.of("lat", 41.6840, "lon", -0.8892));
+            given().port(puerto).auth().oauth2(master.token()).contentType(ContentType.JSON)
+                    .body(Map.of("zonas", List.of(Map.of("nombre", "Biblioteca", "puntos",
+                            puntos)))).put(PARTIDA + "/zonas", id).then().statusCode(200);
+        }
         List<Persona> jugadores = new ArrayList<>();
         while (jugadores.size() < numJugadores) {
             Persona jugador = registrar();
+            if (!franjas.isEmpty()) {
+                given().port(puerto).auth().oauth2(jugador.token()).contentType(ContentType.JSON)
+                        .body(Map.of("franjas", franjas)).put("/api/v1/cuentas/yo/horario")
+                        .then().statusCode(200);
+            }
             given().port(puerto).auth().oauth2(jugador.token()).contentType(ContentType.JSON)
                     .body(Map.of("codigo", creada.<String>path("codigoInvitacion"),
                             "aceptaNormas", true))

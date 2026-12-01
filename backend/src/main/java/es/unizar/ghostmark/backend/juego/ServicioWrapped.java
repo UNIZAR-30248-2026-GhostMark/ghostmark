@@ -149,9 +149,11 @@ public class ServicioWrapped {
         if (inscripcionId == null) {
             return null;
         }
-        return jdbc.queryForList("select c.alias from inscripcion i"
+        // Con la cuenta borrada el alias es nulo, y findFirst no admite nulos.
+        List<String> alias = jdbc.queryForList("select c.alias from inscripcion i"
                 + " left join cuenta c on c.id = i.cuenta_id where i.id = ?", String.class,
-                inscripcionId).stream().findFirst().orElse(null);
+                inscripcionId);
+        return alias.isEmpty() ? null : alias.get(0);
     }
 
     private static JsonNode leer(Object texto) {

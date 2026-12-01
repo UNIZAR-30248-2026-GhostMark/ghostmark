@@ -91,7 +91,8 @@ public class ServicioResumen {
         List<Fila> filas = new ArrayList<>();
         for (Jugador jugador : jugadores) {
             Instant fin = calculo.cierre();
-            if (jugador.eliminadoEn() != null) {
+            // A quien ya se fue le pueden haber anulado su eliminación (R12-95): no cuenta.
+            if (jugador.eliminadoEn() != null && calculo.murio(jugador.id())) {
                 fin = jugador.eliminadoEn();
             } else if (jugador.salidaEn() != null) {
                 fin = jugador.salidaEn();

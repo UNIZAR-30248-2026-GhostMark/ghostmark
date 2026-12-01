@@ -906,11 +906,11 @@ Todo sale de los eventos de la partida. Solo cuentan las eliminaciones que no es
 | Dato | Cómo se calcula | Historia |
 |--|--|--|
 | Resultado | El de `PARTIDA_CERRADA`: tipo, motivo, ganadores y sus eliminaciones | `i-w1` |
-| Eliminación más rápida | Para cada eliminación, el tiempo entre que el cazador recibió a esa víctima como objetivo (`CICLO_FORMADO`, una herencia de `JUGADOR_ELIMINADO`, `JUGADOR_ABANDONA` o `JUGADOR_EXPULSADO`, o el ciclo nuevo de `ELIMINACION_ANULADA`) y la eliminación; la menor, con cazador, víctima y segundos. A igualdad, la primera. Nula sin eliminaciones | `i-w2` |
+| Eliminación más rápida | Para cada eliminación, el tiempo entre que el cazador recibió a esa víctima como objetivo (`CICLO_FORMADO`, una herencia de `JUGADOR_ELIMINADO`, `JUGADOR_ABANDONA` o `JUGADOR_EXPULSADO`, o el ciclo nuevo de `ELIMINACION_ANULADA`) y la eliminación; si el ciclo nuevo le deja el mismo objetivo, cuenta desde que ya lo tenía (R12-96); la menor, con cazador, víctima y segundos. A igualdad, la primera. Nula sin eliminaciones | `i-w2` |
 | Misión más difícil | Entre las misiones que nadie cumplió (ninguna eliminación con ese `misionId`), la que se repartió más veces (`MISIONES_REPARTIDAS`, herencias y sustituciones de `ELIMINACION_ANULADA`); a igualdad, la que más tiempo estuvo repartida. Con su texto y las veces. Nula si se cumplieron todas | `i-w3` |
 | Dato curioso | La franja de 2 horas en punto (hora de España) con más eliminaciones y su porcentaje sobre el total, por ejemplo «60 %, entre las 13:00 y las 15:00». A igualdad, la primera del día. Nulo con menos de 2 eliminaciones | `i-w4` |
 | Clasificación | Puesto 1 para el ganador o los empatados; después, los que siguieron en la partida (vivos o eliminados) por eliminaciones y, a igualdad, por tiempo vivo; detrás, abandonados y expulsados con el mismo orden. Empates con el mismo puesto (1, 2, 2, 4) | `i-w5`, `i-w6` |
-| Tus cifras | Puesto y de cuántos, eliminaciones, estado final, tiempo vivo (del arranque a su eliminación, su salida o el cierre) y los textos de las misiones que tuvo, en orden | `i-w5` |
+| Tus cifras | Puesto y de cuántos, eliminaciones, estado final, tiempo vivo (del arranque a su eliminación, su salida o el cierre; una eliminación anulada no cuenta, tampoco la de quien ya se había ido) y los textos de las misiones que tuvo, en orden | `i-w5` |
 | Cifras de la partida | Jugadores, duración (del arranque al cierre), eliminaciones, anulaciones, abandonos, expulsiones, misiones repartidas y misiones cumplidas. No se enseñan en el L1: son el resumen agregado que se conserva (§14) para las estadísticas de la PBI 25 | — |
 
 La tarjeta para compartir (`i-w6`) lleva el nombre de la partida y los tres primeros de la clasificación con su alias y sus eliminaciones; nunca objetivos, misiones ni códigos (criterio 2). La genera la app como imagen.
@@ -960,7 +960,7 @@ Operación del servidor `resumir(partida, ahora)`, en la misma transacción que 
 3. Borra, en este orden, todo lo de la partida: `reporte`, `disputa`, `codigo_emitido`, `jugador_partida`, `evento`, `zona_segura`, `franja_horario_inscripcion` de sus inscripciones y las misiones de IA de la partida (`mision.partida_id`).
 4. Se conservan `partida`, `inscripcion` (quién jugó, para Inicio y para abrir su Wrapped), `resumen_partida` y `wrapped_jugador`. Las cuentas no se tocan.
 
-Si el cálculo falla, la transacción entera se deshace y la partida sigue `EN_JUEGO`: la tarea programada del cierre lo vuelve a intentar al minuto siguiente.
+Si el cálculo falla, la transacción entera se deshace y la partida sigue `EN_JUEGO`: la tarea programada del cierre lo vuelve a intentar al minuto siguiente. Cada partida va en su propia transacción y un fallo en una no frena a las demás.
 
 El test de reconstruir el estado (4.6) solo vale para partidas sin cerrar: las cerradas ya no tienen eventos.
 

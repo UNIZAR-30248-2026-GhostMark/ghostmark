@@ -195,6 +195,10 @@ class CalculoWrapped {
         return muertes;
     }
 
+    boolean murio(UUID jugador) {
+        return muertes.stream().anyMatch(muerte -> muerte.victima().equals(jugador));
+    }
+
     int vecesDe(UUID misionId) {
         return veces.getOrDefault(misionId, 0);
     }
