@@ -4,6 +4,7 @@
     "slug": "ghostmark",
     "scheme": "ghostmark",
     "version": "0.4.0",
+    "icon": "./assets/app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "splash": {
@@ -38,7 +39,11 @@
       "url": "https://u.expo.dev/c091aa49-6c50-4e7e-a7df-625224efe8e8"
     },
     "android": {
-      "package": "com.ghostmark.ghostmark"
+      "package": "com.ghostmark.ghostmark",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/app-icon.png",
+        "backgroundColor": "#5E4EB7"
+      }
     },
     "ios": {}
   }

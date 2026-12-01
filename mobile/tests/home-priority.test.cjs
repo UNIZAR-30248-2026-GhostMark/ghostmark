@@ -12,6 +12,7 @@ function loadHome() {
   new Function('require', 'module', 'exports', code)((id) => {
     if (id === '@expo/vector-icons') return { Ionicons: 'Ionicons' };
     if (id === '@react-navigation/native') return { useIsFocused: () => true };
+    if (id === 'react-native-svg') return { __esModule: true, default: 'Svg', Line: 'Line' };
     if (id === 'react-native') return { ActivityIndicator: 'ActivityIndicator', Image: 'Image', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View' };
     if (id === '../api/game') return { getMyGames: async () => [] };
     if (id === '../components/PrimaryButton') return { PrimaryButton: 'PrimaryButton' };
@@ -59,6 +60,18 @@ test('Inicio coloca las demás partidas en juego antes que las cerradas', () => 
 
   assert.equal(selected.featuredGame, featured);
   assert.deepEqual(selected.otherGames, [alsoActive, closed]);
+});
+
+test('Inicio respeta en cada grupo el orden del servidor, no la fecha de inicio (R12-50)', () => {
+  // El servidor manda primero la partida a la que el jugador se unió o que creó más tarde.
+  const joinedToday = { ...game('biblioteca', 'EN_JUEGO'), inicioEn: '2026-12-02T10:00:00Z' };
+  const joinedLastWeek = { ...game('eina', 'EN_JUEGO'), inicioEn: '2026-12-05T10:00:00Z' };
+  const joinedBefore = { ...game('campus', 'EN_JUEGO'), inicioEn: '2026-12-09T10:00:00Z' };
+
+  const selected = selectHomeGames([joinedToday, joinedLastWeek, joinedBefore]);
+
+  assert.equal(selected.featuredGame, joinedToday, 'la última a la que se unió ocupa la tarjeta grande');
+  assert.deepEqual(selected.otherGames, [joinedLastWeek, joinedBefore]);
 });
 
 test('Inicio pone en grande la partida en inscripción antes que una cerrada (R11-23)', () => {
