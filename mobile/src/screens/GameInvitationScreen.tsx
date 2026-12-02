@@ -38,31 +38,36 @@ export function GameInvitationScreen({ navigation, route }: Props) {
   }, [code, attempt]);
 
   const loading = state.code !== code || state.attempt !== attempt || state.status === "loading";
-  const lateGame = !loading && state.status === "loaded" && state.game.estado === "EN_JUEGO";
+  const inPlay = !loading && state.status === "loaded" && state.game.estado === "EN_JUEGO";
+  // R12-99: en juego, la ficha normal si admite entradas tardías; si no, «¡Llegas tarde!».
+  const lateGame = inPlay && state.game.admiteEntrada !== true;
+  const canJoin = !loading && state.status === "loaded"
+    && (state.game.estado === "EN_INSCRIPCION" || (inPlay && !lateGame));
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
         {!lateGame ? <Text style={styles.heading}>PARTIDA</Text> : null}
         {loading ? <ActivityIndicator accessibilityLabel="Cargando partida" color={colors.lime} size="large" /> : null}
-        {!loading && state.status === "loaded" && state.game.estado === "EN_JUEGO" ? <LateInvitation game={state.game} /> : null}
-        {!loading && state.status === "loaded" && state.game.estado !== "EN_JUEGO" ? <View style={styles.card}>
+        {lateGame && state.status === "loaded" ? <LateInvitation game={state.game} /> : null}
+        {!loading && state.status === "loaded" && !lateGame ? <View style={styles.card}>
           <Text style={styles.title}>{state.game.nombre}</Text>
           <Text style={styles.status}>{labels[state.game.estado]}</Text>
           <Text style={styles.detail}>Máster: {state.game.aliasMaster ?? "Cuenta eliminada"}</Text>
           <Text style={styles.detail}>Inicio: {formatGameDate(state.game.inicioEn)}</Text>
           <Text style={styles.detail}>Fin: {formatGameDate(state.game.finEn)}</Text>
           <Text style={styles.detail}>Inscritos: {state.game.numInscritos}</Text>
+          {inPlay ? <Text style={styles.lateNotice}>Ya ha empezado, pero admite entradas: entrarás en la cadena con una misión de la biblioteca.</Text> : null}
         </View> : null}
         {!loading && state.status === "error" ? <View style={styles.error}>
           <Text accessibilityLiveRegion="polite" style={styles.detail}>{state.message}</Text>
           <PrimaryButton onPress={() => setAttempt((value) => value + 1)}>REINTENTAR</PrimaryButton>
         </View> : null}
       </ScrollView>
-      {!loading && state.status === "loaded" && state.game.estado === "EN_INSCRIPCION"
+      {canJoin && state.status === "loaded"
         ? <PrimaryButton onPress={() => navigation.replace("GameNorms", { code, game: state.game })}>VER NORMAS</PrimaryButton>
         : !loading && state.status === "loaded" && state.game.estado === "CANCELADA"
             ? <PrimaryButton onPress={() => navigation.replace("GameCancelled", { game: state.game })}>VER PARTIDA</PrimaryButton>
-            : <PrimaryButton onPress={() => navigation.reset({ index: 0, routes: [{ name: "Home" }] })}>{!loading && state.status === "loaded" && state.game.estado === "EN_JUEGO" ? "VOLVER A MIS PARTIDAS" : "IR A MIS PARTIDAS"}</PrimaryButton>}
+            : <PrimaryButton onPress={() => navigation.reset({ index: 0, routes: [{ name: "Home" }] })}>{lateGame ? "VOLVER A MIS PARTIDAS" : "IR A MIS PARTIDAS"}</PrimaryButton>}
     </Screen>
   );
 }
@@ -85,6 +90,7 @@ const styles = StyleSheet.create({
   status: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 17 },
   detail: { color: colors.text, fontFamily: "ZenMaru", fontSize: 16, lineHeight: 24 },
   error: { gap: 20 },
+  lateNotice: { color: colors.lime, fontFamily: "ZenMaruBold", fontSize: 15, lineHeight: 22 },
   lateInvitation: { alignItems: "center", flex: 1, justifyContent: "center", paddingHorizontal: 10 },
   lateGhost: { height: 184, marginBottom: 6, resizeMode: "contain", width: 190 },
   lateTag: { backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 8, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 5 },

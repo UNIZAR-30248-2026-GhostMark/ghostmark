@@ -87,6 +87,17 @@ test('aceptar las normas inscribe y abre la sala de esa partida', async () => {
   assert.deepEqual(destination, ['WaitingRoom', { gameId: 'p1', game }]);
 });
 
+test('aceptar las normas de una partida empezada entra directo a la carta, que se revela, y atrás vuelve a Inicio (R12-100)', async () => {
+  let reset; let replaced = false;
+  const { GameNormsScreen } = load('screens/GameNormsScreen.tsx', { ...common,
+    '../api/inscription': { joinGame: async () => ({ id: 'i9', partidaId: 'p1' }) },
+  });
+  await mount(GameNormsScreen, { navigation: { replace: () => { replaced = true; }, reset: (value) => { reset = value; } },
+    route: { params: { code, game: { ...game, estado: 'EN_JUEGO', admiteEntrada: true } } } });
+  await act(async () => button('ACEPTO Y ME UNO').props.onPress());
+  assert.equal(replaced, false);
+  assert.deepEqual(reset, { index: 1, routes: [{ name: 'Home' }, { name: 'MissionCard', params: { gameId: 'p1', revealOnce: true } }] });
+});
 test('las normas usan el singular con un único inscrito', async () => {
   const { GameNormsScreen } = load('screens/GameNormsScreen.tsx', { ...common,
     '../api/inscription': { joinGame: async () => ({ id: 'i1', partidaId: 'p1' }) },
