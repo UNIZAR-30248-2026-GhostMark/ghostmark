@@ -26,6 +26,8 @@ export type MissionCard = {
   noDisponible?: { motivo: "CAZADOR" | "OBJETIVO"; disponibleEn: string } | null;
   bloqueadoPorDisputa: boolean;
   disputarHasta: string | null;
+  disputaAbierta: boolean;
+  disputasPorArbitrar: number;
 };
 
 export type LifeCode = {

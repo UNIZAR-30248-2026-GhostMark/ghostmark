@@ -55,6 +55,8 @@ export type GameSummary = Pick<Game, "id" | "nombre" | "estado" | "inicioEn" | "
   miEstado?: "VIVO" | "ELIMINADO" | "ABANDONADO" | "EXPULSADO" | null;
   motivoCancelacion: CancellationReason | null;
   resultado: GameResult | null;
+  /** Hay una disputa abierta en la que participa esta cuenta. */
+  disputaAbierta?: boolean;
   disputasPorArbitrar?: number;
   /** Reportes que el máster aún no ha visto (12b, R12-75); 0 para los demás. */
   reportesSinVer?: number;
