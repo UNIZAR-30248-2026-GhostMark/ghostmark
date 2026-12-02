@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 import es.unizar.ghostmark.backend.TestcontainersConfiguration;
+import es.unizar.ghostmark.backend.evento.EventoGuardado;
 import es.unizar.ghostmark.backend.juego.CodigosDePrueba;
 import es.unizar.ghostmark.backend.juego.TareaArranque;
 import io.restassured.http.ContentType;
@@ -228,16 +229,15 @@ class AvisosTest {
         tarea.revisar(lunes.minus(Duration.ofMinutes(30)));
         assertEquals(List.of(), destinos("OBJETIVO_NO_DISPONIBLE", mesa));
         tarea.revisar(lunes);
-        List<String> afectados = ordenados(List.of(token(persona(mesa, cazadorId)),
-                token(persona(mesa, objetivoId))));
-        assertEquals(afectados, ordenados(destinos("OBJETIVO_NO_DISPONIBLE", mesa)));
+        List<String> afectados = List.of(token(persona(mesa, cazadorId)));
+        assertEquals(afectados, destinos("OBJETIVO_NO_DISPONIBLE", mesa));
         assertEquals("Vuelve a estar disponible a las 10:30.", avisosDe(mesa).stream()
                 .filter(aviso -> "OBJETIVO_NO_DISPONIBLE".equals(aviso.datos().get("tipo")))
                 .findFirst().orElseThrow().texto());
         tarea.revisar(lunes.plus(Duration.ofMinutes(15)));
         assertEquals(List.of(), destinos("OBJETIVO_DISPONIBLE", mesa));
         tarea.revisar(lunes.plus(Duration.ofMinutes(30)));
-        assertEquals(afectados, ordenados(destinos("OBJETIVO_DISPONIBLE", mesa)));
+        assertEquals(afectados, destinos("OBJETIVO_DISPONIBLE", mesa));
 
         UUID victimaId = objetivo(objetivoId);
         UUID disputa = UUID.randomUUID();
@@ -249,8 +249,11 @@ class AvisosTest {
                 Timestamp.from(plazo));
         tarea.revisar(plazo.minus(Duration.ofMinutes(61)));
         assertEquals(List.of(), destinos("PLAZO_DISPUTA_PROXIMO", mesa));
-        tarea.revisar(plazo.minus(Duration.ofMinutes(60)));
-        tarea.revisar(plazo.minus(Duration.ofMinutes(59)));
+        tarea.revisar(plazo.minus(Duration.ofMinutes(45)));
+        tarea.revisar(plazo.minus(Duration.ofMinutes(44)));
+        tarea.revisar(plazo.minus(Duration.ofMinutes(1)));
+        assertEquals(List.of(delMaster), destinos("PLAZO_DISPUTA_PROXIMO", mesa));
+        tarea.revisar(plazo);
         assertEquals(List.of(delMaster), destinos("PLAZO_DISPUTA_PROXIMO", mesa));
 
         UUID sorteado = cazadorId;
@@ -259,6 +262,60 @@ class AvisosTest {
         tarea.revisar(plazo);
         assertEquals(List.of(delMaster, token(persona(mesa, sorteado))),
                 destinos("PLAZO_DISPUTA_PROXIMO", mesa));
+    }
+
+    @Test
+    void elCazadorEnClaseNoCuentaParaElAvisoDeSuObjetivo() {
+        Mesa mesa = preparar(3);
+        for (Persona jugador : mesa.jugadores()) {
+            movil(jugador);
+        }
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .post(PARTIDA + "/arranque", mesa.id()).then().statusCode(200);
+        UUID cazadorId = inscripcion(mesa.jugadores().getFirst(), mesa);
+        UUID perseguidor = jdbc.queryForObject("select inscripcion_id from jugador_partida"
+                + " where objetivo_id = ?", UUID.class, cazadorId);
+        Instant lunes = LocalDate.now(MADRID).plusDays(1)
+                .with(TemporalAdjusters.next(DayOfWeek.MONDAY)).atTime(LocalTime.of(12, 0))
+                .atZone(MADRID).toInstant();
+        jdbc.update("update partida set fin_en = ? where id = ?",
+                Timestamp.from(lunes.plus(Duration.ofDays(1))), mesa.id());
+        jdbc.update("insert into franja_horario_inscripcion (inscripcion_id, dia, hora_inicio)"
+                + " values (?, 1, '12:00')", cazadorId);
+
+        tarea.revisar(lunes);
+
+        assertEquals(List.of(token(persona(mesa, perseguidor))),
+                destinos("OBJETIVO_NO_DISPONIBLE", mesa));
+    }
+
+    @Test
+    void sinMisionesNuevasNoSeAvisaYSinArbitroLaDisputaVuelveAlMaster() {
+        Mesa mesa = preparar(1);
+        String delMaster = movil(mesa.master());
+        UUID disputa = UUID.randomUUID();
+
+        avisos.alGuardar(new EventoGuardado(mesa.id(), "MISIONES_GENERADAS",
+                "{\"tanda\":1,\"misionIds\":[],\"descartadas\":5}", reloj.instant()));
+        avisos.alGuardar(new EventoGuardado(mesa.id(), "DISPUTA_ARBITRO_SORTEADO",
+                "{\"disputaId\":\"" + disputa + "\",\"arbitroId\":null}", reloj.instant()));
+
+        assertEquals(List.of(), destinos("MISIONES_IA_PENDIENTES", mesa));
+        assertEquals(List.of(delMaster), destinos("DISPUTA_PENDIENTE_MASTER", mesa));
+        assertEquals(disputa.toString(), avisosDe(mesa).getFirst().datos().get("disputaId"));
+    }
+
+    @Test
+    void siElMasterBorraSuCuentaSeAvisaDeLaCancelacionConElMotivo() {
+        Mesa mesa = preparar(2);
+        String delJugador = movil(mesa.jugadores().getFirst());
+
+        given().port(puerto).auth().oauth2(mesa.master().token()).delete("/api/v1/cuentas/yo")
+                .then().statusCode(204);
+
+        assertEquals(List.of(delJugador), destinos("PARTIDA_CANCELADA", mesa));
+        assertTrue(avisosDe(mesa).getFirst().texto()
+                .endsWith("se ha cancelado porque el máster ha borrado su cuenta."));
     }
 
     @Test

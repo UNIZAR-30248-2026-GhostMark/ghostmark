@@ -76,19 +76,18 @@ public class ServicioAvisos {
                     nombre(partida) + " ya está en juego. Mira tu objetivo y tu misión.");
             case "PARTIDA_CANCELADA" -> avisar(todos(partida), partida, null,
                     "PARTIDA_CANCELADA", "Partida cancelada", nombre(partida)
-                            + ("POCOS_JUGADORES".equals(datos.path("motivo").stringValue())
-                            ? " se ha cancelado por falta de jugadores."
-                            : " se ha cancelado."));
+                            + motivoCancelacion(datos.path("motivo").stringValue()));
             case "DISPUTA_ABIERTA" -> abierta(partida, datos);
-            case "DISPUTA_ARBITRO_SORTEADO" -> avisar(dentro(List.of(id(datos, "arbitroId"))),
-                    partida, id(datos, "disputaId"), "DISPUTA_ARBITRO_SORTEADO",
-                    "Te toca arbitrar una disputa",
-                    "Te toca arbitrar una disputa en " + nombre(partida) + ".");
+            case "DISPUTA_ARBITRO_SORTEADO" -> sorteado(partida, datos);
             case "DISPUTA_RESUELTA" -> resuelta(partida, datos);
             case "ELIMINACION_ANULADA" -> anulada(partida, datos);
-            case "MISIONES_GENERADAS" -> avisar(master(partida), partida, null,
-                    "MISIONES_IA_PENDIENTES", "Misiones pendientes de aprobar",
-                    "Las misiones de la IA de " + nombre(partida) + " esperan tu revisión.");
+            case "MISIONES_GENERADAS" -> {
+                if (!datos.path("misionIds").isEmpty()) {
+                    avisar(master(partida), partida, null, "MISIONES_IA_PENDIENTES",
+                            "Misiones pendientes de aprobar", "Las misiones de la IA de "
+                                    + nombre(partida) + " esperan tu revisión.");
+                }
+            }
             case "JUGADOR_EXPULSADO" -> avisar(cuentas(List.of(id(datos, "inscripcionId")),
                     ""), partida, null, "JUGADOR_EXPULSADO", "Te han expulsado",
                     "El máster te ha expulsado de " + nombre(partida) + ".");
@@ -97,6 +96,30 @@ public class ServicioAvisos {
                             + " ha terminado. Ya puedes ver el resultado y tu Wrapped.");
             default -> {
             }
+        }
+    }
+
+    private static String motivoCancelacion(String motivo) {
+        if ("POCOS_JUGADORES".equals(motivo)) {
+            return " se ha cancelado por falta de jugadores.";
+        }
+        if ("MASTER_SIN_CUENTA".equals(motivo)) {
+            return " se ha cancelado porque el máster ha borrado su cuenta.";
+        }
+        return " se ha cancelado.";
+    }
+
+    private void sorteado(UUID partida, JsonNode datos) {
+        UUID disputa = id(datos, "disputaId");
+        UUID arbitro = id(datos, "arbitroId");
+        if (arbitro == null) {
+            avisar(master(partida), partida, disputa, "DISPUTA_PENDIENTE_MASTER",
+                    "Disputa pendiente de resolver", "Nadie más puede arbitrar una disputa en "
+                            + nombre(partida) + ": te toca a ti.");
+        } else {
+            avisar(dentro(List.of(arbitro)), partida, disputa, "DISPUTA_ARBITRO_SORTEADO",
+                    "Te toca arbitrar una disputa",
+                    "Te toca arbitrar una disputa en " + nombre(partida) + ".");
         }
     }
 

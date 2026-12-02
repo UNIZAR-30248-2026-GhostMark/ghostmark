@@ -30,6 +30,10 @@ public class HorarioLectivo {
         return calcular(franjas(cazadorId), franjas(objetivoId), ahora);
     }
 
+    public Optional<NoDisponible> objetivoEnClase(UUID objetivoId, Instant ahora) {
+        return calcular(Set.of(), franjas(objetivoId), ahora);
+    }
+
     static Optional<NoDisponible> calcular(Set<Franja> cazador, Set<Franja> objetivo,
             Instant ahora) {
         boolean cazadorEnClase = enClase(cazador, ahora);

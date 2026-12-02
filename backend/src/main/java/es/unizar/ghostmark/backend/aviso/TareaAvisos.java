@@ -61,13 +61,17 @@ public class TareaAvisos {
     }
 
     private void plazos(Instant ahora) {
-        Instant hora = ahora.plus(1, ChronoUnit.HOURS);
         List<Map<String, Object>> disputas = jdbc.queryForList("select d.id, d.partida_id,"
                         + " d.arbitro_id from disputa d join partida p on p.id = d.partida_id"
                         + " where d.estado = 'ABIERTA' and p.estado = 'EN_JUEGO'"
-                        + " and d.plazo_hasta > ? and d.plazo_hasta <= ? order by d.id",
-                fecha(hora.minus(1, ChronoUnit.MINUTES)), fecha(hora));
+                        + " and d.plazo_hasta > ? and d.plazo_hasta <= ?"
+                        + " and d.plazo_avisado is distinct from d.plazo_hasta order by d.id",
+                fecha(ahora), fecha(ahora.plus(1, ChronoUnit.HOURS)));
         for (Map<String, Object> disputa : disputas) {
+            if (jdbc.update("update disputa set plazo_avisado = plazo_hasta where id = ?"
+                    + " and plazo_avisado is distinct from plazo_hasta", disputa.get("id")) == 0) {
+                continue;
+            }
             UUID partida = (UUID) disputa.get("partida_id");
             UUID arbitro = (UUID) disputa.get("arbitro_id");
             avisos.avisar(arbitro == null ? avisos.master(partida)
@@ -88,9 +92,9 @@ public class TareaAvisos {
             final UUID partida = (UUID) fila.get("partida_id");
             final UUID cazador = (UUID) fila.get("inscripcion_id");
             final UUID objetivo = (UUID) fila.get("objetivo_id");
-            Optional<NoDisponible> antes = horario.noDisponible(cazador, objetivo,
+            Optional<NoDisponible> antes = horario.objetivoEnClase(objetivo,
                     ahora.minus(1, ChronoUnit.MINUTES));
-            Optional<NoDisponible> despues = horario.noDisponible(cazador, objetivo, ahora);
+            Optional<NoDisponible> despues = horario.objetivoEnClase(objetivo, ahora);
             if (antes.isPresent() == despues.isPresent()) {
                 continue;
             }
