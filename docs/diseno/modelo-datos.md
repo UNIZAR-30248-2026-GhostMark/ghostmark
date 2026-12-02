@@ -4,7 +4,7 @@ Tablas del servidor, por PBI. Sigue las [convenciones del modelo de datos](conve
 
 ## Cuenta del jugador (PBI 1, #2)
 
-La cuenta guarda solo el alias, los datos de acceso, el horario lectivo y, más adelante, la lista de amigos (PBI 15), sin nombre real ni documentos. El acceso con Google (PBI 18) añadirá su columna con otra migración.
+La cuenta guarda solo el alias, los datos de acceso, el horario lectivo y la lista de amigos (ver «Amigos e invitaciones», PBI 15), sin nombre real ni documentos. El acceso con Google (PBI 18) añadirá su columna con otra migración.
 
 ```mermaid
 erDiagram
@@ -194,6 +194,90 @@ Copia del horario lectivo de la cuenta en el momento de inscribirse. El jugador 
 | `hora_inicio` | `time` | mismas restricciones que en `franja_horario` |
 
 Clave primaria: `(inscripcion_id, dia, hora_inicio)`.
+
+## Amigos e invitaciones (PBI 15, #15)
+
+Un jugador guarda a otros por su alias en su lista de amigos, y el máster invita a sus amigos a una partida. La invitación le llega a cada uno en la pestaña Amigos, en su bandeja (`b-amigos`), y aceptarla es entrar por el código como cualquier otro.
+
+```mermaid
+erDiagram
+    cuenta ||--o{ amistad : "sus amigos"
+    cuenta ||--o{ amistad : "es amigo de"
+    partida ||--o{ invitacion : "invitaciones"
+    cuenta ||--o{ invitacion : "invitada"
+    cuenta |o--o{ invitacion : "invita"
+    amistad {
+        uuid cuenta_id PK, FK
+        uuid amigo_id PK, FK
+        timestamptz creada_en
+    }
+    invitacion {
+        uuid id PK
+        uuid partida_id FK
+        uuid invitada_id FK
+        uuid invitante_id FK "nulo si borró su cuenta"
+        timestamptz creada_en
+    }
+```
+
+### `amistad`
+
+| Columna | Tipo | Restricciones | Regla de producto |
+|--|--|--|--|
+| `cuenta_id` | `uuid` | clave ajena a `cuenta`, `on delete cascade` | Quien tiene la lista |
+| `amigo_id` | `uuid` | clave ajena a `cuenta`, `on delete cascade`; índice | A quien añadió |
+| `creada_en` | `timestamptz` | no nulo | |
+
+- Clave primaria `(cuenta_id, amigo_id)` y `check (cuenta_id <> amigo_id)`.
+- **Es una agenda, en un solo sentido:** si Ana añade a Pablo, Pablo no tiene que aceptar, no se entera y no tiene a Ana en su lista. Para invitar solo hace falta que el máster tenga al invitado entre sus amigos. Así nadie ve quién le ha añadido.
+- Se añade por el alias, sin distinguir mayúsculas. La API nunca devuelve el `cuentaId` de un amigo, solo su alias.
+
+### `invitacion`
+
+| Columna | Tipo | Restricciones | Regla de producto |
+|--|--|--|--|
+| `id` | `uuid` | clave primaria | |
+| `partida_id` | `uuid` | clave ajena a `partida`, `on delete cascade` | |
+| `invitada_id` | `uuid` | clave ajena a `cuenta`, `on delete cascade`; índice | |
+| `invitante_id` | `uuid` | clave ajena a `cuenta`, `on delete set null`; índice | El máster que invitó. Nulo si borró su cuenta: la bandeja dice «cuenta eliminada» |
+| `creada_en` | `timestamptz` | no nulo | |
+
+- Restricción única `(partida_id, invitada_id)`: una sola invitación por persona y partida.
+- **Solo hay invitaciones pendientes.** No tienen estado: se borran al rechazarlas o cuando la invitada se inscribe en esa partida, en la misma transacción que el alta.
+- La bandeja solo enseña las de partidas que todavía admiten entrar: `EN_INSCRIPCION` antes de `inicio_en` o, con entradas tardías, `EN_JUEGO` (PBI 16). Las demás se quedan en la tabla hasta que se borra la partida o la cuenta, sin salir en ningún sitio.
+
+### Borrar la cuenta (criterio 2)
+
+Lo hacen las claves ajenas, sin código en el servicio de borrar la cuenta:
+
+- Sus filas de `amistad`, las suyas y aquellas en las que otros la tenían de amiga, se borran (`on delete cascade`). Desaparece de las listas de los demás.
+- Sus invitaciones recibidas se borran (`on delete cascade`).
+- En las que envió como máster, `invitante_id` pasa a `null` y la bandeja dice «cuenta eliminada». Si la partida estaba `EN_INSCRIPCION`, borrar la cuenta del máster ya la cancela, así que la invitación deja de salir.
+
+Migración: `V202612031000__amistad_invitacion.sql` (15.1). La fecha se cambia por la del día en que se abre la PR de la 15.1, como dicen las convenciones.
+
+### API
+
+| Operación | Quién | Resultado |
+|--|--|--|
+| `GET /cuentas/yo/amigos` | Cualquier cuenta | Sus amigos (`alias`), por orden alfabético |
+| `POST /cuentas/yo/amigos` con `{alias}` | Cualquier cuenta | 201 con `{alias}` tal como está escrito en la cuenta. 404 si no existe ese alias, 409 `YA_ES_AMIGO` si ya está y 400 `DATOS_NO_VALIDOS` si es el suyo |
+| `DELETE /cuentas/yo/amigos/{alias}` | Cualquier cuenta | 204, también si no estaba |
+| `POST /partidas/{id}/invitaciones` con `{aliases}` | Solo el máster (403 `NO_ES_MASTER`; 404 si no es de la partida) | 204. Cada alias tiene que estar entre sus amigos (400 `NO_ES_AMIGO`, sin invitar a nadie). Quien ya está inscrito o ya estaba invitado se salta sin error. Con la partida sin admitir entrada, 409 `PARTIDA_NO_ABIERTA` |
+| `GET /cuentas/yo/invitaciones` | Cualquier cuenta | Su bandeja, de la más nueva a la más antigua: `id`, `nombre` de la partida, `aliasInvitante` (nulo si borró su cuenta), `codigoInvitacion`, `inicioEn` y `creadaEn` |
+| `DELETE /cuentas/yo/invitaciones/{id}` | La invitada | 204 (rechazar). 404 si no es suya |
+
+- **Aceptar** no tiene ruta propia: la app abre la invitación con `codigoInvitacion` (`GET /partidas/codigo/{codigo}`) y sigue el camino de siempre, con las normas y `POST /inscripciones`. Al inscribirse, el servidor borra la invitación.
+- Una invitación no es un evento de la partida: no cambia su estado.
+- El aviso al móvil de una invitación nueva no entra en esta PBI: la bandeja ya cumple «la invitación les llega en la aplicación». Queda como mejora con un `tipo` nuevo en «Avisos al móvil» (PBI 13a).
+
+### Quién hace qué
+
+- **15.1 (diseño):** este apartado, la migración y el contrato.
+- **15.2 (servidor):** las dos tablas, las seis operaciones, borrar la invitación al inscribirse y el test de borrado de cuenta.
+- **15.3 (app):** la lista de amigos con «Añadir» por alias y «Quitar», y el paso «Invitar amigos» (`e5-amigos`) al crear la partida y desde Partida para el máster.
+- **15.4 (app):** la bandeja en Amigos, con «Aceptar» (abre la invitación) y «Rechazar».
+- **15.5 (tests de aceptación):** los dos criterios.
 
 ## Arranque, ciclo y eventos (PBI 4, #5, y PBI 5, #31)
 
