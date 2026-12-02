@@ -257,7 +257,7 @@ paths:
       operationId: quitarAmigo
       summary: Quitar un amigo de mi lista
       responses:
-        '204': { description: Quitado, o no estaba }
+        '204': { description: 'Quitado, o no estaba' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
   /api/v1/cuentas/yo/invitaciones:
     get:
@@ -265,9 +265,9 @@ paths:
       operationId: listarMisInvitaciones
       summary: Mi bandeja de invitaciones
       description: |
-        Solo las de partidas en las que todavía se puede entrar (en inscripción antes del arranque o, con
-        entradas tardías, en juego). Para aceptar, la app abre la partida con `codigoInvitacion` y se inscribe;
-        al inscribirse, la invitación se borra.
+        Solo las de partidas en inscripción antes de su hora de arranque (R12-102). Para aceptar, la app abre
+        la partida con `codigoInvitacion` y se inscribe; al inscribirse, la invitación se borra. No se
+        rechazan: «MÁS TARDE» no llama al servidor y la invitación sigue en la bandeja.
       responses:
         '200':
           description: De la más nueva a la más antigua
@@ -277,20 +277,6 @@ paths:
                 type: array
                 items: { $ref: '#/components/schemas/Invitacion' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
-  /api/v1/cuentas/yo/invitaciones/{invitacionId}:
-    parameters:
-      - name: invitacionId
-        in: path
-        required: true
-        schema: { type: string, format: uuid }
-    delete:
-      tags: [amigos]
-      operationId: rechazarInvitacion
-      summary: Rechazar una invitación
-      responses:
-        '204': { description: Rechazada }
-        '401': { $ref: '#/components/responses/NoAutenticado' }
-        '404': { $ref: '#/components/responses/NoEncontrada' }
   /api/v1/partidas:
     post:
       tags: [partida]
@@ -462,6 +448,7 @@ paths:
       operationId: invitarAmigos
       summary: Invitar a mis amigos a la partida (máster)
       description: |
+        Solo con la partida en inscripción y antes de su hora de arranque: no se invita a una partida empezada.
         Cada alias tiene que estar en la lista de amigos del máster; si alguno no lo está, no se invita a nadie.
         Quien ya está inscrito o ya estaba invitado se salta sin error.
       requestBody:
@@ -481,7 +468,7 @@ paths:
         '403': { $ref: '#/components/responses/NoEsMaster' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: La partida no admite entrar (`PARTIDA_NO_ABIERTA`)
+          description: La partida no está en inscripción o ya pasó su hora de arranque (`PARTIDA_NO_ABIERTA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1485,13 +1472,15 @@ components:
           items: { $ref: '#/components/schemas/Alias' }
     Invitacion:
       type: object
-      required: [id, nombre, aliasInvitante, codigoInvitacion, inicioEn, creadaEn]
+      required: [id, nombre, aliasInvitante, codigoInvitacion, inicioEn, finEn, numInscritos, creadaEn]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string, description: Nombre de la partida }
         aliasInvitante: { type: [string, 'null'], description: El máster que invitó. Nulo si borró su cuenta («cuenta eliminada») }
         codigoInvitacion: { $ref: '#/components/schemas/CodigoInvitacion' }
         inicioEn: { type: string, format: date-time }
+        finEn: { type: string, format: date-time }
+        numInscritos: { type: integer, minimum: 0 }
         creadaEn: { type: string, format: date-time }
     CodigoInvitacion:
       type: string
