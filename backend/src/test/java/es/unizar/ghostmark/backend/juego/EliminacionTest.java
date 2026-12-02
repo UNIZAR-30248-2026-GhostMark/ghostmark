@@ -558,7 +558,7 @@ class EliminacionTest {
     }
 
     @Test
-    void borrarLaCuentaConservaEstadoYEliminacionesYElAliasQuedaNulo() {
+    void borrarLaCuentaEnJuegoAbandonaYConservaLasEliminaciones() {
         Mesa mesa = preparar(4, false);
         arrancar(mesa).then().statusCode(200);
         Persona cazador = mesa.jugadores().get(0);
@@ -574,7 +574,6 @@ class EliminacionTest {
         eliminar(perseguidor, mesa.juego(), distintoDe(codigoDe(mesa.juego(),
                 objetivo(mesa.juego(), perseguidorId), reloj.instant())))
                 .then().statusCode(422);
-        List<Map<String, Object>> antes = filas(mesa.juego());
         Persona restante = mesa.jugadores().stream()
                 .filter(persona -> !List.of(cazadorId, victimaId, perseguidorId)
                         .contains(inscripcion(persona, mesa.juego())))
@@ -585,20 +584,23 @@ class EliminacionTest {
                     .then().statusCode(204);
         }
 
-        // Las filas no tienen datos de la persona: siguen con su estado, sus eliminaciones
-        // y sus intentos fallidos.
-        assertEquals(antes, filas(mesa.juego()));
+        for (UUID id : List.of(cazadorId, victimaId, perseguidorId)) {
+            assertEquals("ABANDONADO", jdbc.queryForObject("select estado from jugador_partida"
+                    + " where inscripcion_id = ?", String.class, id));
+        }
         assertEquals(1, jdbc.queryForObject("select eliminaciones from jugador_partida"
                 + " where inscripcion_id = ?", Integer.class, cazadorId));
-        assertEquals(1, jdbc.queryForObject("select intentos_fallidos from jugador_partida"
-                + " where inscripcion_id = ?", Integer.class, perseguidorId));
-        assertEquals("ELIMINADO", jdbc.queryForObject("select estado from jugador_partida"
-                + " where inscripcion_id = ?", String.class, victimaId));
+        assertEquals(3, jdbc.queryForObject("select count(*) from evento where partida_id = ?"
+                + " and tipo = 'JUGADOR_ABANDONA' and datos->>'motivo' = 'CUENTA_BORRADA'",
+                Integer.class, mesa.juego().id()));
 
         given().port(puerto).auth().oauth2(restante.token()).get(RUTA_CARTA, mesa.juego().id())
-                .then().statusCode(200)
-                .body("estado", equalTo("VIVO"))
-                .body("aliasObjetivo", equalTo(null));
+                .then().statusCode(409).body("codigo", equalTo("PARTIDA_NO_EN_JUEGO"));
+        assertEquals("CERRADA", jdbc.queryForObject("select estado from partida where id = ?",
+                String.class, mesa.juego().id()));
+        assertEquals(inscripcion(restante, mesa.juego()).toString(), jdbc.queryForObject(
+                "select datos->'ganadores'->>0 from evento where partida_id = ?"
+                        + " and tipo = 'PARTIDA_CERRADA'", String.class, mesa.juego().id()));
     }
 
     private void comprobarCicloCerrado(Juego juego) {

@@ -259,6 +259,35 @@ class ArranqueAceptacionTest {
         comprobarCiclo(reconstruido.objetivos(), reconstruido.inscritos());
     }
 
+    @Test
+    void elEstadoConAbandonosYExpulsionesSeReconstruyeDesdeLosEventos() {
+        Mesa mesa = preparar(5);
+        arrancar(mesa).then().statusCode(200);
+        Persona cazador = mesa.jugadores().get(1);
+        UUID cazadorId = inscripcion(mesa, cazador);
+        UUID eliminada = eliminarSuObjetivo(mesa, cazador, cazadorId);
+        Persona eliminadaPersona = mesa.jugadores().stream()
+                .filter(j -> eliminada.equals(inscripcion(mesa, j))).findFirst().orElseThrow();
+        Persona otro = mesa.jugadores().stream()
+                .filter(j -> j != cazador && j != mesa.master() && j != eliminadaPersona)
+                .findFirst().orElseThrow();
+        given().port(puerto).auth().oauth2(otro.token())
+                .post("/api/v1/partidas/{id}/abandono", mesa.id()).then().statusCode(204);
+        given().port(puerto).auth().oauth2(eliminadaPersona.token())
+                .post("/api/v1/partidas/{id}/abandono", mesa.id()).then().statusCode(204);
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("inscripcionId", cazadorId.toString()))
+                .post("/api/v1/partidas/{id}/expulsiones", mesa.id()).then().statusCode(204);
+
+        EstadoReconstruido reconstruido = reproducir(mesa);
+        assertEquals(3, reconstruido.fuera().size());
+        comprobarJugadores(mesa, reconstruido);
+        Set<UUID> vivos = new HashSet<>(reconstruido.inscritos());
+        vivos.removeAll(reconstruido.eliminados());
+        vivos.removeAll(reconstruido.fuera().keySet());
+        comprobarCiclo(reconstruido.objetivos(), vivos);
+    }
+
     private UUID eliminarSuObjetivo(Mesa mesa, Persona cazador, UUID cazadorId) {
         UUID victimaId = jdbc.queryForObject("select objetivo_id from jugador_partida"
                 + " where inscripcion_id = ?", UUID.class, cazadorId);
@@ -280,6 +309,7 @@ class ArranqueAceptacionTest {
         Map<UUID, Integer> eliminaciones = new HashMap<>();
         Map<UUID, UUID> cazadorPorEvento = new HashMap<>();
         Map<UUID, Map<String, Object>> disputas = new HashMap<>();
+        Map<UUID, String> fuera = new HashMap<>();
         long secuencia = 1;
         List<Map<String, Object>> eventos = jdbc.queryForList("select id, secuencia, tipo,"
                 + " datos::text as datos from evento where partida_id = ? order by secuencia",
@@ -353,6 +383,7 @@ class ArranqueAceptacionTest {
                             .map(UUID::fromString).toList();
                     Set<UUID> vivos = new HashSet<>(inscritos);
                     vivos.removeAll(eliminados);
+                    vivos.removeAll(fuera.keySet());
                     assertEquals(vivos, Set.copyOf(orden));
                     objetivos.clear();
                     objetivos.putAll(objetivos(orden));
@@ -402,13 +433,28 @@ class ArranqueAceptacionTest {
                     disputas.get(id).put("razon", datos.getString("razon"));
                     disputas.get(id).put("resuelta_por", datos.getString("resueltaPor"));
                 }
+                case "JUGADOR_ABANDONA", "JUGADOR_EXPULSADO" -> {
+                    assertEquals("EN_JUEGO", reconstruido);
+                    UUID saliente = UUID.fromString(datos.getString("inscripcionId"));
+                    assertNull(fuera.put(saliente, "JUGADOR_EXPULSADO".equals(evento.get("tipo"))
+                            ? "EXPULSADO" : "ABANDONADO"));
+                    eliminados.remove(saliente);
+                    UUID heredero = uuid(datos.getString("herederoId"));
+                    if (heredero != null) {
+                        assertEquals(saliente, objetivos.get(heredero));
+                        objetivos.put(heredero, uuid(datos.getString("objetivoHeredadoId")));
+                        misiones.put(heredero, uuid(datos.getString("misionHeredadaId")));
+                    }
+                    objetivos.remove(saliente);
+                    misiones.remove(saliente);
+                }
                 default -> fail("Evento no previsto en el recorrido de las PBI 4 y 7a: "
                         + evento.get("tipo"));
             }
         }
         comprobarDisputas(mesa, disputas);
         return new EstadoReconstruido(reconstruido, inscritos, objetivos, misiones, eliminados,
-                eliminaciones);
+                eliminaciones, fuera);
     }
 
     private void comprobarJugadores(Mesa mesa, EstadoReconstruido reconstruido) {
@@ -420,8 +466,8 @@ class ArranqueAceptacionTest {
         for (Map<String, Object> fila : filas) {
             UUID id = (UUID) fila.get("inscripcion_id");
             assertTrue(reconstruido.inscritos().contains(id));
-            assertEquals(reconstruido.eliminados().contains(id) ? "ELIMINADO" : "VIVO",
-                    fila.get("estado"));
+            String esperado = reconstruido.eliminados().contains(id) ? "ELIMINADO" : "VIVO";
+            assertEquals(reconstruido.fuera().getOrDefault(id, esperado), fila.get("estado"));
             assertEquals(reconstruido.objetivos().get(id), fila.get("objetivo_id"));
             assertEquals(reconstruido.misiones().get(id), fila.get("mision_id"));
             assertEquals(reconstruido.eliminaciones().getOrDefault(id, 0),
@@ -578,6 +624,6 @@ class ArranqueAceptacionTest {
 
     private record EstadoReconstruido(String estado, Set<UUID> inscritos,
             Map<UUID, UUID> objetivos, Map<UUID, UUID> misiones, Set<UUID> eliminados,
-            Map<UUID, Integer> eliminaciones) {
+            Map<UUID, Integer> eliminaciones, Map<UUID, String> fuera) {
     }
 }

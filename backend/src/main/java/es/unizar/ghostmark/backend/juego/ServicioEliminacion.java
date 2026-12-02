@@ -81,6 +81,10 @@ public class ServicioEliminacion {
         JugadorPartidaRepository.EstadoJugador cazador = jugadores
                 .bloquear(partidaId, inscripcionId)
                 .orElseThrow(() -> new IllegalStateException("La partida no tiene al jugador"));
+        if (JugadorPartidaRepository.fuera(cazador.estado())) {
+            throw new ErrorJuego(HttpStatus.CONFLICT, "JUGADOR_FUERA",
+                    "El jugador ya no está en la partida");
+        }
         if (!"VIVO".equals(cazador.estado())) {
             throw new ErrorJuego(HttpStatus.CONFLICT, "JUGADOR_ELIMINADO",
                     "El jugador está eliminado");

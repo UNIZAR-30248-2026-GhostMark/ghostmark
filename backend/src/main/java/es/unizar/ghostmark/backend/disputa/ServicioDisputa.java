@@ -5,6 +5,7 @@ import es.unizar.ghostmark.backend.evento.ServicioEvento;
 import es.unizar.ghostmark.backend.inscripcion.InscripcionRepository;
 import es.unizar.ghostmark.backend.juego.EliminacionHecha;
 import es.unizar.ghostmark.backend.juego.ErrorJuego;
+import es.unizar.ghostmark.backend.juego.JugadorPartidaRepository;
 import es.unizar.ghostmark.backend.partida.Partida;
 import es.unizar.ghostmark.backend.partida.PartidaNoEncontradaException;
 import es.unizar.ghostmark.backend.partida.PartidaRepository;
@@ -70,6 +71,7 @@ public class ServicioDisputa {
         Instant ahora = Instant.now(reloj);
         DisputaRepository.Jugador jugador = disputas.jugador(partidaId, inscripcionId)
                 .orElseThrow(() -> new IllegalStateException("La partida no tiene al jugador"));
+        comprobarDentro(jugador.estado());
         DisputaRepository.Fila nueva = "ELIMINACION".equals(peticion.tipo())
                 ? porEliminacion(partidaId, inscripcionId, jugador, texto, partida, ahora)
                 : porNegativa(partidaId, inscripcionId, jugador, texto, partida, ahora);
@@ -105,6 +107,9 @@ public class ServicioDisputa {
         if (implicado == null && !arbitro) {
             throw new PartidaNoEncontradaException();
         }
+        if (implicado != null) {
+            disputas.estadoJugador(partidaId, implicado).ifPresent(this::comprobarDentro);
+        }
         UUID responde = "ELIMINACION".equals(disputa.tipo()) ? disputa.cazadorId()
                 : disputa.victimaId();
         if (!responde.equals(implicado)) {
@@ -136,6 +141,7 @@ public class ServicioDisputa {
                 && inscripciones.idDeCuentaEnPartida(partidaId, cuentaId).isEmpty()) {
             throw new PartidaNoEncontradaException();
         }
+        comprobarQueSigue(cuentaId, partida);
         List<Map<String, Object>> lista = new ArrayList<>();
         for (UUID id : disputas.visibles(partidaId, cuentaId, partida.getMasterId())) {
             lista.add(vista.de(cuentaId, partida, disputas.obtener(partidaId, id, false)
@@ -154,7 +160,23 @@ public class ServicioDisputa {
                 && !vista.esArbitro(cuentaId, partida, disputa)) {
             throw new PartidaNoEncontradaException();
         }
+        comprobarQueSigue(cuentaId, partida);
         return vista.de(cuentaId, partida, disputa);
+    }
+
+    private void comprobarQueSigue(UUID cuentaId, Partida partida) {
+        if (cuentaId.equals(partida.getMasterId())) {
+            return;
+        }
+        inscripciones.idDeCuentaEnPartida(partida.getId(), cuentaId)
+                .flatMap(id -> disputas.estadoJugador(partida.getId(), id))
+                .ifPresent(this::comprobarDentro);
+    }
+
+    private void comprobarDentro(String estado) {
+        if (JugadorPartidaRepository.fuera(estado)) {
+            throw conflicto("JUGADOR_FUERA", "El jugador ya no está en la partida");
+        }
     }
 
     @EventListener
@@ -175,7 +197,7 @@ public class ServicioDisputa {
         cerrarSinObjeto(partidaId, abiertas, ahora);
     }
 
-    private void cerrarSinObjeto(UUID partidaId, List<UUID> ids, Instant ahora) {
+    public void cerrarSinObjeto(UUID partidaId, List<UUID> ids, Instant ahora) {
         for (UUID id : ids) {
             disputas.sinObjeto(id, ahora);
             Map<String, Object> datos = new LinkedHashMap<>();

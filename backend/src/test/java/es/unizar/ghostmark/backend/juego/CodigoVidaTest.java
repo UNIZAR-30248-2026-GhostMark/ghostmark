@@ -196,7 +196,7 @@ class CodigoVidaTest {
     }
 
     @Test
-    void borradoDeCuentaConservaJugadorEventosYAliasNulo() {
+    void borradoDeCuentaEnJuegoAbandonaYSuCazadorLoHereda() {
         Mesa mesa = preparar(true);
         arrancar(mesa);
         Persona victima = mesa.jugadores().get(1);
@@ -208,15 +208,19 @@ class CodigoVidaTest {
                 .findFirst().orElseThrow();
         List<Map<String, Object>> eventos = jdbc.queryForList("select * from evento"
                 + " where partida_id = ? order by secuencia", mesa.partida());
-        List<Map<String, Object>> jugadores = filas(mesa);
+        UUID siguiente = jdbc.queryForObject("select objetivo_id from jugador_partida"
+                + " where inscripcion_id = ?", UUID.class, id);
         given().port(puerto).auth().oauth2(victima.token()).delete("/api/v1/cuentas/yo")
                 .then().statusCode(204);
-        assertEquals(jugadores, filas(mesa));
-        assertEquals(eventos, jdbc.queryForList("select * from evento"
-                + " where partida_id = ? order by secuencia", mesa.partida()));
-        given().port(puerto).auth().oauth2(cazador.token())
-                .get("/api/v1/partidas/{id}/yo/carta", mesa.partida()).then().statusCode(200)
-                .body("aliasObjetivo", org.hamcrest.Matchers.nullValue());
+        List<Map<String, Object>> despues = jdbc.queryForList("select * from evento"
+                + " where partida_id = ? order by secuencia", mesa.partida());
+        assertEquals(eventos, despues.subList(0, eventos.size()));
+        assertEquals("JUGADOR_ABANDONA", despues.getLast().get("tipo"));
+        assertEquals("ABANDONADO", jdbc.queryForObject("select estado from jugador_partida"
+                + " where inscripcion_id = ?", String.class, id));
+        assertEquals(siguiente, jdbc.queryForObject("select j.objetivo_id from jugador_partida j"
+                + " join inscripcion i on i.id = j.inscripcion_id where i.cuenta_id = ?"
+                + " and j.partida_id = ?", UUID.class, cazadorCuenta, mesa.partida()));
         codigo(victima, mesa.partida()).then().statusCode(401)
                 .body("codigo", equalTo("NO_AUTENTICADO"));
     }

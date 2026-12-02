@@ -56,6 +56,12 @@ public class DisputaRepository {
                 partidaId, inscripcionId).stream().findFirst();
     }
 
+    public Optional<String> estadoJugador(UUID partidaId, UUID inscripcionId) {
+        return jdbc.queryForList("select estado from jugador_partida"
+                + " where partida_id = ? and inscripcion_id = ?", String.class, partidaId,
+                inscripcionId).stream().findFirst();
+    }
+
     public Optional<Eliminacion> ultimaEliminacion(UUID partidaId, UUID victimaId) {
         return jdbc.query("select id, ocurrido_en, (datos->>'cazadorId')::uuid as cazador,"
                 + " coalesce(datos->>'origen', 'CODIGO') as origen from evento"
@@ -111,6 +117,13 @@ public class DisputaRepository {
         return jdbc.queryForList("select id from disputa where partida_id = ?"
                 + " and evento_eliminacion_id = ? and estado = 'ABIERTA' order by id",
                 UUID.class, partidaId, eventoId);
+    }
+
+    public List<Fila> abiertasDe(UUID partidaId, UUID inscripcionId) {
+        return jdbc.query("select * from disputa where partida_id = ? and estado = 'ABIERTA'"
+                + " and (cazador_id = ? or victima_id = ? or arbitro_id = ?)"
+                + " order by abierta_en, id for update", FILA, partidaId, inscripcionId,
+                inscripcionId, inscripcionId);
     }
 
     public void sinObjeto(UUID disputaId, Instant ahora) {

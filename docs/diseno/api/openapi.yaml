@@ -813,7 +813,9 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: Ya está resuelta o sin objeto (`DISPUTA_NO_ABIERTA`) o ya se respondió (`YA_RESPONDIDA`)
+          description: |
+            Ya está resuelta o sin objeto (`DISPUTA_NO_ABIERTA`), ya se respondió (`YA_RESPONDIDA`) o quien llama ha
+            abandonado o ha sido expulsado (`JUGADOR_FUERA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }

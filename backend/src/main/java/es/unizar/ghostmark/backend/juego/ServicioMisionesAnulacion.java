@@ -65,6 +65,10 @@ public class ServicioMisionesAnulacion {
             throw new IllegalStateException("Hay afectados que no estan vivos en la partida");
         }
 
+        // Quien se había quedado como único vivo no tiene misión y vuelve a necesitarla.
+        vivos.stream().filter(vivo -> vivo.misionId() == null)
+                .forEach(vivo -> afectados.add(vivo.inscripcionId()));
+
         List<UUID> biblioteca = new ArrayList<>(cartas.misionesActivas());
         if (biblioteca.isEmpty()) {
             throw new IllegalStateException("No hay misiones activas en la biblioteca");

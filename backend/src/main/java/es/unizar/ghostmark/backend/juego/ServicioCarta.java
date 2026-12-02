@@ -83,7 +83,12 @@ public class ServicioCarta {
             throw new ErrorInscripcion(HttpStatus.CONFLICT, "PARTIDA_NO_EN_JUEGO",
                     "La partida no está en juego");
         }
-        return cartas.obtener(partidaId, inscripcionId, Instant.now(reloj))
+        Carta carta = cartas.obtener(partidaId, inscripcionId, Instant.now(reloj))
                 .orElseThrow(() -> new IllegalStateException("La partida no tiene la carta"));
+        if (JugadorPartidaRepository.fuera(carta.estado())) {
+            throw new ErrorInscripcion(HttpStatus.CONFLICT, "JUGADOR_FUERA",
+                    "El jugador ya no está en la partida");
+        }
+        return carta;
     }
 }

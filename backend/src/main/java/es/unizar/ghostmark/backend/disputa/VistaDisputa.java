@@ -32,6 +32,12 @@ public class VistaDisputa {
                 .findFirst().orElse(null);
     }
 
+    private boolean sigueEnLaPartida(UUID inscripcionId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists(select 1 from"
+                + " jugador_partida where inscripcion_id = ? and estado in"
+                + " ('VIVO', 'ELIMINADO'))", Boolean.class, inscripcionId));
+    }
+
     public Map<String, Object> de(UUID cuentaId, Partida partida,
             DisputaRepository.Fila disputa) {
         final boolean arbitro = esArbitro(cuentaId, partida, disputa);
@@ -71,7 +77,8 @@ public class VistaDisputa {
         vista.put("plazoHasta", disputa.plazoHasta());
         vista.put("soyArbitro", arbitro);
         vista.put("puedoResponder", "ABIERTA".equals(disputa.estado())
-                && disputa.textoRespuesta() == null && responde.equals(implicado));
+                && disputa.textoRespuesta() == null && responde.equals(implicado)
+                && sigueEnLaPartida(implicado));
         vista.put("resultadoZona", arbitro ? nombres.get("zona") : null);
         vista.put("razon", disputa.razon());
         vista.put("resueltaPor", disputa.resueltaPor());

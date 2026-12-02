@@ -285,11 +285,19 @@ public class ServicioPartida {
         vista.put("finEn", partida.getFinEn().toString());
         vista.put("soyMaster", cuentaId.equals(partida.getMasterId()));
         vista.put("soyJugador", inscripciones.existe(partida.getId(), cuentaId));
+        vista.put("miEstado", miEstado(partida, cuentaId));
         vista.put("numInscritos", inscripciones.contar(partida.getId()));
         vista.put("motivoCancelacion", motivoCancelacion(partida));
         vista.put("resultado", resultado(partida));
         vista.put("disputasPorArbitrar", contarDisputas(partida.getId(), cuentaId));
         return vista;
+    }
+
+    private String miEstado(Partida partida, UUID cuentaId) {
+        return jdbc.queryForList("select jp.estado from jugador_partida jp"
+                + " join inscripcion i on i.id = jp.inscripcion_id"
+                + " where jp.partida_id = ? and i.cuenta_id = ?", String.class,
+                partida.getId(), cuentaId).stream().findFirst().orElse(null);
     }
 
     private String motivoCancelacion(Partida partida) {

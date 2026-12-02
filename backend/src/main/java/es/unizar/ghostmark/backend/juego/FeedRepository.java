@@ -32,11 +32,19 @@ public class FeedRepository {
                     left join inscripcion i on i.id = r.inscripcion_id::uuid
                     left join cuenta c on c.id = i.cuenta_id
                     where e.partida_id = ? and e.tipo = 'ELIMINACION_ANULADA'
+                    union all
+                    select case e.tipo when 'JUGADOR_EXPULSADO' then 'EXPULSION'
+                        else 'ABANDONO' end as tipo, c.alias, e.ocurrido_en, e.secuencia
+                    from evento e
+                    left join inscripcion i on i.id = (e.datos->>'inscripcionId')::uuid
+                    left join cuenta c on c.id = i.cuenta_id
+                    where e.partida_id = ?
+                        and e.tipo in ('JUGADOR_ABANDONA', 'JUGADOR_EXPULSADO')
                 ) noticia
                 order by noticia.ocurrido_en desc, noticia.secuencia desc
                 """, (fila, numero) -> new EntradaFeed(fila.getString("tipo"),
                         fila.getString("alias"),
                         fila.getObject("ocurrido_en", OffsetDateTime.class).toInstant()),
-                partidaId, partidaId);
+                partidaId, partidaId, partidaId);
     }
 }

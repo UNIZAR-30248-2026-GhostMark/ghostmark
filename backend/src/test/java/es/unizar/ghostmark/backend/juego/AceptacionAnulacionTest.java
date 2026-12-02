@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -156,7 +157,7 @@ class AceptacionAnulacionTest {
     }
 
     @Test
-    void criterio1ConDosVivosElCicloEsReciprocoYSoloSeCambianMisionesAfectadas() {
+    void criterio1ConDosVivosElCicloEsReciprocoYLosDosTienenMision() {
         Mesa mesa = preparar(3);
         UUID cazador = mesa.inscritos().getFirst();
         UUID victima = objetivo(cazador);
@@ -164,7 +165,7 @@ class AceptacionAnulacionTest {
                 .filter(id -> cazador.equals(objetivo(id))).findFirst().orElseThrow();
         eliminar(mesa, cazador, victima, "FUERA");
         eliminar(mesa, perseguidor, cazador, "FUERA");
-        UUID misionConservada = mision(perseguidor);
+        assertNull(mision(perseguidor));
         assertEquals("ELIMINADO", estado(cazador));
         assertEquals("ELIMINADO", estado(victima));
 
@@ -178,10 +179,11 @@ class AceptacionAnulacionTest {
         assertEquals(victima, objetivo(perseguidor));
         assertEquals(0, eliminaciones(cazador));
         assertEquals(1, eliminaciones(perseguidor));
-        assertEquals(misionConservada, mision(perseguidor));
         assertNotNull(mision(victima));
+        assertNotNull(mision(perseguidor));
+        assertNotEquals(mision(victima), mision(perseguidor));
         JsonPath anulacion = ultimaAnulacion(mesa);
-        assertEquals(List.of(victima.toString()),
+        assertEquals(List.of(victima.toString(), perseguidor.toString()),
                 anulacion.getList("misiones.inscripcionId", String.class));
         assertEquals(Set.of(victima.toString(), perseguidor.toString()),
                 Set.copyOf(anulacion.getList("orden", String.class)));

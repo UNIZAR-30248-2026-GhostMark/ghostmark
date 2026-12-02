@@ -52,6 +52,10 @@ public class ServicioCodigoVida {
         }
         var jugador = jugadores.obtenerCodigo(partidaId, inscripcionId)
                 .orElseThrow(() -> new IllegalStateException("La partida no tiene al jugador"));
+        if (JugadorPartidaRepository.fuera(jugador.estado())) {
+            throw new ErrorInscripcion(HttpStatus.CONFLICT, "JUGADOR_FUERA",
+                    "El jugador ya no está en la partida");
+        }
         if (!"VIVO".equals(jugador.estado())) {
             throw new ErrorInscripcion(HttpStatus.CONFLICT, "JUGADOR_ELIMINADO",
                     "El jugador está eliminado");

@@ -82,9 +82,12 @@ class BorradoCuentaTest {
         // Se conserva la inscripción del ciclo; solo desaparece su relación con la cuenta.
         assertNull(jdbc.queryForObject("select cuenta_id from inscripcion where id = ?",
                 UUID.class, inscripcionId));
-        // La comparación completa detecta tanto reescrituras como eventos borrados o añadidos.
-        assertEquals(anteriores, eventosDe(partidaId));
-        for (Map<String, Object> evento : anteriores) {
+        List<Map<String, Object>> despues = eventosDe(partidaId);
+        assertEquals(anteriores, despues.subList(0, anteriores.size()));
+        assertEquals(anteriores.size() + 1, despues.size());
+        assertEquals("JUGADOR_ABANDONA", despues.getLast().get("tipo"));
+        assertTrue(despues.getLast().get("datos").toString().contains("CUENTA_BORRADA"));
+        for (Map<String, Object> evento : despues) {
             String datos = evento.get("datos").toString();
             assertFalse(datos.contains(jugador.<String>path("cuenta.alias")));
             assertFalse(datos.contains(cuentaId.toString()));
@@ -95,7 +98,8 @@ class BorradoCuentaTest {
                 .body("find { it.id == '" + inscripcionId + "' }.id",
                         equalTo(inscripcionId.toString()))
                 .body("find { it.id == '" + inscripcionId + "' }.alias", nullValue())
-                .body("find { it.id == '" + inscripcionId + "' }.estado", equalTo("VIVO"));
+                .body("find { it.id == '" + inscripcionId + "' }.estado",
+                        equalTo("ABANDONADO"));
     }
 
     @Test
@@ -146,20 +150,20 @@ class BorradoCuentaTest {
 
         for (String token : List.of(tokenMaster, token(jugadores, cazador))) {
             Response vista = verDisputa(partidaId, porEliminacion, token);
-            vista.then().statusCode(200).body("estado", equalTo("ABIERTA"))
+            vista.then().statusCode(200).body("estado", equalTo("RESUELTA"))
+                    .body("razon", equalTo("CAZADOR"))
+                    .body("resueltaPor", equalTo("SALIDA"))
                     .body("aliasVictima", nullValue())
                     .body("aliasCazador", equalTo(jugadores.get(cazador).path("cuenta.alias")));
             sinRastroDe(vista, jugadores.get(victima));
         }
         for (String token : List.of(tokenMaster, token(jugadores, negado))) {
             Response vista = verDisputa(partidaId, porNegativa, token);
-            vista.then().statusCode(200).body("estado", equalTo("ABIERTA"))
+            vista.then().statusCode(200).body("estado", equalTo("SIN_OBJETO"))
                     .body("aliasCazador", nullValue())
                     .body("aliasVictima", equalTo(jugadores.get(negado).path("cuenta.alias")));
             sinRastroDe(vista, jugadores.get(negador));
         }
-        decidir(partidaId, porEliminacion, tokenMaster, "CAZADOR");
-        decidir(partidaId, porNegativa, tokenMaster, "VICTIMA");
     }
 
     private UUID objetivo(UUID inscripcionId) {
@@ -181,13 +185,6 @@ class BorradoCuentaTest {
     private Response verDisputa(UUID partidaId, String disputa, String token) {
         return given().port(puerto).auth().oauth2(token)
                 .get("/api/v1/partidas/{id}/disputas/{disputa}", partidaId, disputa);
-    }
-
-    private void decidir(UUID partidaId, String disputa, String token, String razon) {
-        given().port(puerto).auth().oauth2(token).contentType(ContentType.JSON)
-                .body(Map.of("razon", razon))
-                .post("/api/v1/partidas/{id}/disputas/{disputa}/decision", partidaId, disputa)
-                .then().statusCode(200).body("estado", equalTo("RESUELTA"));
     }
 
     private void borrarCuenta(Response jugador) {
