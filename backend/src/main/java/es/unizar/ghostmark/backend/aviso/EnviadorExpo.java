@@ -30,7 +30,11 @@ public class EnviadorExpo implements EnviadorAvisos {
     private final String clave;
     private final Consumer<String> caducado;
     private final HttpClient cliente;
-    private final ExecutorService hilo = Executors.newSingleThreadExecutor();
+    private final ExecutorService hilo = Executors.newSingleThreadExecutor(tarea -> {
+        Thread hiloExpo = new Thread(tarea, "avisos-expo");
+        hiloExpo.setDaemon(true);
+        return hiloExpo;
+    });
 
     public EnviadorExpo(URI destino, String clave, Consumer<String> caducado) {
         this.destino = destino;

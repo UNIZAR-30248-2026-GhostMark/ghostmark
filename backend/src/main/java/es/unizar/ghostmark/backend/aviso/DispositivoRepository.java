@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 @Repository
 public class DispositivoRepository {
@@ -32,6 +34,7 @@ public class DispositivoRepository {
                 cuentaId, token);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void borrarToken(String token) {
         jdbc.update("delete from dispositivo_aviso where token = ?", token);
     }

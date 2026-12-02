@@ -7,10 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
@@ -30,22 +34,30 @@ public class ServicioAvisos {
     private final JdbcTemplate jdbc;
     private final DispositivoRepository dispositivos;
     private final EnviadorAvisos enviador;
+    private final Executor hilo;
 
     public ServicioAvisos(JdbcTemplate jdbc, DispositivoRepository dispositivos,
-            EnviadorAvisos enviador) {
+            EnviadorAvisos enviador, @Value("${AVISOS_SIMULADOS:false}") boolean simulados) {
         this.jdbc = jdbc;
         this.dispositivos = dispositivos;
         this.enviador = enviador;
+        this.hilo = simulados ? Runnable::run : Executors.newSingleThreadExecutor(tarea -> {
+            Thread hiloAvisos = new Thread(tarea, "avisos");
+            hiloAvisos.setDaemon(true);
+            return hiloAvisos;
+        });
     }
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void alGuardar(EventoGuardado evento) {
-        try {
-            avisarDe(evento);
-        } catch (RuntimeException error) {
-            LOG.warn("No se han podido preparar los avisos de {}: {}", evento.tipo(),
-                    error.getMessage());
-        }
+        hilo.execute(() -> {
+            try {
+                avisarDe(evento);
+            } catch (RuntimeException error) {
+                LOG.warn("No se han podido preparar los avisos de {}: {}", evento.tipo(),
+                        error.getMessage());
+            }
+        });
     }
 
     public void reporteRecibido(UUID partidaId) {
@@ -54,11 +66,11 @@ public class ServicioAvisos {
                     new TransactionSynchronization() {
                         @Override
                         public void afterCommit() {
-                            avisarReporte(partidaId);
+                            hilo.execute(() -> avisarReporte(partidaId));
                         }
                     });
         } else {
-            avisarReporte(partidaId);
+            hilo.execute(() -> avisarReporte(partidaId));
         }
     }
 
@@ -111,7 +123,11 @@ public class ServicioAvisos {
 
     private void sorteado(UUID partida, JsonNode datos) {
         UUID disputa = id(datos, "disputaId");
-        UUID arbitro = id(datos, "arbitroId");
+        Map<String, Object> fila = disputa(disputa);
+        if (fila == null || !"ABIERTA".equals(fila.get("estado"))) {
+            return;
+        }
+        UUID arbitro = (UUID) fila.get("arbitro_id");
         if (arbitro == null) {
             avisar(master(partida), partida, disputa, "DISPUTA_PENDIENTE_MASTER",
                     "Disputa pendiente de resolver", "Nadie más puede arbitrar una disputa en "
@@ -125,23 +141,41 @@ public class ServicioAvisos {
 
     private void abierta(UUID partida, JsonNode datos) {
         UUID disputa = id(datos, "disputaId");
-        if ("ELIMINACION".equals(datos.path("tipo").stringValue())) {
-            avisar(dentro(List.of(id(datos, "cazadorId"))), partida, disputa,
+        Map<String, Object> fila = disputa(disputa);
+        if (fila == null || !"ABIERTA".equals(fila.get("estado"))) {
+            return;
+        }
+        if ("ELIMINACION".equals(fila.get("tipo"))) {
+            avisar(vivos(List.of((UUID) fila.get("cazador_id"))), partida, disputa,
                     "DISPUTA_BLOQUEA_CAZADOR", "Estás bloqueado por una disputa",
                     "Han disputado una de tus eliminaciones en "
                             + nombre(partida) + ". No puedes eliminar hasta que se resuelva.");
         }
-        avisar(master(partida), partida, disputa, "DISPUTA_PENDIENTE_MASTER",
-                "Disputa pendiente de resolver",
-                "Hay una disputa nueva en " + nombre(partida) + ".");
+        if (fila.get("arbitro_id") == null) {
+            avisar(master(partida), partida, disputa, "DISPUTA_PENDIENTE_MASTER",
+                    "Disputa pendiente de resolver",
+                    "Hay una disputa nueva en " + nombre(partida) + ".");
+        }
+    }
+
+    private Map<String, Object> disputa(UUID disputa) {
+        return jdbc.queryForList("select tipo, estado, cazador_id, victima_id, arbitro_id"
+                + " from disputa where id = ?", disputa).stream().findFirst().orElse(null);
+    }
+
+    private List<UUID> vivos(Collection<UUID> inscripciones) {
+        return cuentas(inscripciones, " and jp.estado = 'VIVO'");
     }
 
     private void resuelta(UUID partida, JsonNode datos) {
         UUID disputa = id(datos, "disputaId");
-        Map<String, Object> fila = jdbc.queryForMap("select tipo, cazador_id, victima_id"
-                + " from disputa where id = ?", disputa);
+        Map<String, Object> fila = disputa(disputa);
+        if (fila == null) {
+            return;
+        }
         UUID cazador = (UUID) fila.get("cazador_id");
         boolean puede = "ELIMINACION".equals(fila.get("tipo"))
+                && !vivos(List.of(cazador)).isEmpty()
                 && jdbc.queryForObject("select count(*) from disputa where partida_id = ?"
                         + " and cazador_id = ? and tipo = 'ELIMINACION' and estado = 'ABIERTA'",
                 Integer.class, partida, cazador) == 0;
@@ -160,19 +194,22 @@ public class ServicioAvisos {
     }
 
     private void anulada(UUID partida, JsonNode datos) {
+        Map<UUID, UUID> anteriores = new LinkedHashMap<>();
+        for (JsonNode anterior : datos.path("objetivosAnteriores")) {
+            anteriores.put(id(anterior, "inscripcionId"), id(anterior, "objetivoId"));
+        }
         List<UUID> orden = ids(datos.path("orden"));
         Set<UUID> cambiados = new LinkedHashSet<>();
-        for (UUID revivido : ids(datos.path("revividos"))) {
-            cambiados.add(revivido);
-            int posicion = orden.indexOf(revivido);
-            if (posicion >= 0) {
-                cambiados.add(orden.get((posicion + orden.size() - 1) % orden.size()));
+        for (int i = 0; i < orden.size(); i++) {
+            UUID nuevo = orden.size() > 1 ? orden.get((i + 1) % orden.size()) : null;
+            if (!Objects.equals(nuevo, anteriores.get(orden.get(i)))) {
+                cambiados.add(orden.get(i));
             }
         }
         for (JsonNode nueva : datos.path("misiones")) {
             cambiados.add(id(nueva, "inscripcionId"));
         }
-        avisar(cuentas(cambiados, " and jp.estado = 'VIVO'"), partida, null,
+        avisar(vivos(cambiados), partida, null,
                 "OBJETIVO_O_MISION_CAMBIADA", "Tu objetivo o tu misión han cambiado",
                 "Mira tu carta en " + nombre(partida) + ".");
     }

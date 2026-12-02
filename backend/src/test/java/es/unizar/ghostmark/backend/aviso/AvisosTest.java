@@ -25,6 +25,7 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -290,19 +291,72 @@ class AvisosTest {
     }
 
     @Test
-    void sinMisionesNuevasNoSeAvisaYSinArbitroLaDisputaVuelveAlMaster() {
-        Mesa mesa = preparar(1);
+    void sinMisionesNuevasNoSeAvisaYElArbitroSaleDeLaDisputaConfirmada() {
+        Mesa mesa = preparar(3);
         String delMaster = movil(mesa.master());
-        UUID disputa = UUID.randomUUID();
+        String delSorteado = movil(mesa.jugadores().get(2));
+        UUID cazador = inscripcion(mesa.jugadores().get(0), mesa);
+        UUID victima = inscripcion(mesa.jugadores().get(1), mesa);
+        UUID sinArbitro = disputaNegativa(mesa, cazador, victima, null);
+        UUID conArbitro = disputaNegativa(mesa, victima, cazador,
+                inscripcion(mesa.jugadores().get(2), mesa));
+        UUID cerrada = disputaNegativa(mesa, cazador, victima, null);
+        jdbc.update("update disputa set estado = 'SIN_OBJETO', cerrada_en = now() where id = ?",
+                cerrada);
 
         avisos.alGuardar(new EventoGuardado(mesa.id(), "MISIONES_GENERADAS",
                 "{\"tanda\":1,\"misionIds\":[],\"descartadas\":5}", reloj.instant()));
-        avisos.alGuardar(new EventoGuardado(mesa.id(), "DISPUTA_ARBITRO_SORTEADO",
-                "{\"disputaId\":\"" + disputa + "\",\"arbitroId\":null}", reloj.instant()));
+        for (UUID disputa : List.of(sinArbitro, conArbitro, cerrada)) {
+            avisos.alGuardar(new EventoGuardado(mesa.id(), "DISPUTA_ARBITRO_SORTEADO",
+                    "{\"disputaId\":\"" + disputa + "\",\"arbitroId\":null}",
+                    reloj.instant()));
+        }
 
         assertEquals(List.of(), destinos("MISIONES_IA_PENDIENTES", mesa));
         assertEquals(List.of(delMaster), destinos("DISPUTA_PENDIENTE_MASTER", mesa));
-        assertEquals(disputa.toString(), avisosDe(mesa).getFirst().datos().get("disputaId"));
+        assertEquals(List.of(delSorteado), destinos("DISPUTA_ARBITRO_SORTEADO", mesa));
+        assertEquals(sinArbitro.toString(), avisosDe(mesa).stream()
+                .filter(aviso -> aviso.token().equals(delMaster)).findFirst().orElseThrow()
+                .datos().get("disputaId"));
+    }
+
+    @Test
+    void alAnularSoloSeAvisaAQuienCambiaDeObjetivoODeMision() {
+        Mesa mesa = preparar(5);
+        for (Persona jugador : mesa.jugadores()) {
+            movil(jugador);
+        }
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .post(PARTIDA + "/arranque", mesa.id()).then().statusCode(200);
+        Persona cazador = mesa.jugadores().getFirst();
+        UUID cazadorId = inscripcion(cazador, mesa);
+        UUID victimaId = objetivo(cazadorId);
+        given().port(puerto).auth().oauth2(cazador.token()).contentType(ContentType.JSON)
+                .body(Map.of("codigo", CodigosDePrueba.emitir(jdbc, victimaId, reloj.instant()),
+                        "resultadoZona", "FUERA"))
+                .post(PARTIDA + "/eliminaciones", mesa.id()).then().statusCode(200);
+        String disputa = given().port(puerto).auth().oauth2(persona(mesa, victimaId).token())
+                .contentType(ContentType.JSON)
+                .body(Map.of("tipo", "ELIMINACION", "texto", "No me ha eliminado"))
+                .post(PARTIDA + "/disputas", mesa.id()).then().statusCode(201)
+                .extract().path("id");
+        Map<UUID, UUID> antes = objetivos(mesa);
+
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("razon", "VICTIMA"))
+                .post(PARTIDA + "/disputas/{disputa}/decision", mesa.id(), disputa)
+                .then().statusCode(200);
+
+        Map<UUID, UUID> despues = objetivos(mesa);
+        List<String> esperados = new ArrayList<>();
+        for (Map.Entry<UUID, UUID> fila : despues.entrySet()) {
+            if (!fila.getValue().equals(antes.get(fila.getKey()))
+                    || fila.getKey().equals(cazadorId) || fila.getKey().equals(victimaId)) {
+                esperados.add(token(persona(mesa, fila.getKey())));
+            }
+        }
+        assertEquals(ordenados(esperados),
+                ordenados(destinos("OBJETIVO_O_MISION_CAMBIADA", mesa)));
     }
 
     @Test
@@ -407,6 +461,25 @@ class AvisosTest {
                 UUID.class, inscripcionId);
         return mesa.jugadores().stream().filter(jugador -> jugador.id().equals(cuenta))
                 .findFirst().orElseThrow();
+    }
+
+    private UUID disputaNegativa(Mesa mesa, UUID cazador, UUID victima, UUID arbitro) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into disputa (id, partida_id, tipo, cazador_id, victima_id,"
+                + " texto_apertura, arbitro_id, plazo_hasta, estado, abierta_en)"
+                + " values (?, ?, 'NEGATIVA', ?, ?, 'No me enseña el código', ?,"
+                + " now() + interval '6 hours', 'ABIERTA', now())", id, mesa.id(), cazador,
+                victima, arbitro);
+        return id;
+    }
+
+    private Map<UUID, UUID> objetivos(Mesa mesa) {
+        Map<UUID, UUID> objetivos = new HashMap<>();
+        for (Map<String, Object> fila : jdbc.queryForList("select inscripcion_id, objetivo_id"
+                + " from jugador_partida where partida_id = ? and estado = 'VIVO'", mesa.id())) {
+            objetivos.put((UUID) fila.get("inscripcion_id"), (UUID) fila.get("objetivo_id"));
+        }
+        return objetivos;
     }
 
     private UUID objetivo(UUID inscripcionId) {
