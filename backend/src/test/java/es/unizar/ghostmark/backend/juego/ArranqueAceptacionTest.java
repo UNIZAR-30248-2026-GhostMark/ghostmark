@@ -260,6 +260,30 @@ class ArranqueAceptacionTest {
     }
 
     @Test
+    void elEstadoConEntradasTardiasSeReconstruyeDesdeLosEventos() {
+        Mesa mesa = preparar(4);
+        arrancar(mesa).then().statusCode(200);
+        jdbc.update("update partida set entradas_tardias = true where id = ?", mesa.id());
+        String codigo = jdbc.queryForObject("select codigo_invitacion from partida where id = ?",
+                String.class, mesa.id());
+        for (int vez = 0; vez < 2; vez++) {
+            given().port(puerto).auth().oauth2(registrar().token()).contentType(ContentType.JSON)
+                    .body(Map.of("codigo", codigo, "aceptaNormas", true))
+                    .post("/api/v1/inscripciones").then().statusCode(201);
+        }
+        Persona cazador = mesa.jugadores().get(1);
+        eliminarSuObjetivo(mesa, cazador, inscripcion(mesa, cazador));
+
+        assertEquals(2, contarEventos(mesa, "JUGADOR_ENTRA_TARDE"));
+        EstadoReconstruido reconstruido = reproducir(mesa);
+        assertEquals(6, reconstruido.inscritos().size());
+        comprobarJugadores(mesa, reconstruido);
+        Set<UUID> vivos = new HashSet<>(reconstruido.inscritos());
+        vivos.removeAll(reconstruido.eliminados());
+        comprobarCiclo(reconstruido.objetivos(), vivos);
+    }
+
+    @Test
     void elEstadoConAbandonosYExpulsionesSeReconstruyeDesdeLosEventos() {
         Mesa mesa = preparar(5);
         arrancar(mesa).then().statusCode(200);
@@ -447,6 +471,17 @@ class ArranqueAceptacionTest {
                     }
                     objetivos.remove(saliente);
                     misiones.remove(saliente);
+                }
+                case "JUGADOR_ENTRA_TARDE" -> {
+                    assertEquals("EN_JUEGO", reconstruido);
+                    UUID nuevo = UUID.fromString(datos.getString("inscripcionId"));
+                    UUID cazador = UUID.fromString(datos.getString("cazadorId"));
+                    UUID objetivo = UUID.fromString(datos.getString("objetivoId"));
+                    assertTrue(inscritos.contains(nuevo));
+                    assertEquals(objetivo, objetivos.get(cazador));
+                    objetivos.put(nuevo, objetivo);
+                    objetivos.put(cazador, nuevo);
+                    misiones.put(nuevo, UUID.fromString(datos.getString("misionId")));
                 }
                 default -> fail("Evento no previsto en el recorrido de las PBI 4 y 7a: "
                         + evento.get("tipo"));

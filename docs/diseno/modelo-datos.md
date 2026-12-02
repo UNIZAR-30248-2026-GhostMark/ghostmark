@@ -110,7 +110,7 @@ erDiagram
 | `fin_en` | `timestamptz` | no nulo; `check (fin_en > inicio_en)` | Sin duración mínima ni máxima |
 | `tipo_misiones` | `varchar(10)` | no nulo; `check (tipo_misiones in ('BIBLIOTECA', 'IA'))` | En el S1 solo actúa `BIBLIOTECA` |
 | `plazo_disputa_horas` | `smallint` | no nulo; `check (plazo_disputa_horas in (2, 6, 12, 24))` | Chips del asistente; actúa con la PBI 11 |
-| `entradas_tardias` | `boolean` | no nulo | Actúa con la PBI 16 |
+| `entradas_tardias` | `boolean` | no nulo | Permite entrar con la partida en juego (ver «Entradas tardías», PBI 16) |
 | `codigo_invitacion` | `char(8)` | no nulo; único; `check (codigo_invitacion ~ '^[2-9A-HJKMNP-Z]{8}$')` | 8 caracteres sin 0, O, 1, I ni L; el enlace es `ghostmark://unirse/<código>` |
 | `estado` | `varchar(20)` | `check (estado in ('EN_INSCRIPCION', 'EN_JUEGO', 'CANCELADA', 'CERRADA'))`; por defecto `EN_INSCRIPCION` | Ver «Estados de la partida» |
 | `creada_en`, `actualizada_en` | `timestamptz` | no nulo | |
@@ -174,7 +174,7 @@ erDiagram
 | `inscrita_en` | `timestamptz` | no nulo | |
 
 - Índice único sobre `(partida_id, cuenta_id)`: una cuenta se inscribe una sola vez en cada partida, y en tantas partidas como quiera (criterio 4).
-- Solo se puede inscribir en partidas `EN_INSCRIPCION`. Las entradas tardías llegan con la PBI 16.
+- Solo se puede inscribir en partidas `EN_INSCRIPCION`, salvo las entradas tardías (ver «Entradas tardías», PBI 16).
 - **Si el máster juega,** tiene su inscripción como cualquier otro, con las normas aceptadas en ese momento y el horario de su cuenta copiado: se crea al crear la partida o al activar «Yo también juego», y se borra si lo desactiva antes del arranque. Un máster que no juega no puede inscribirse con el código.
   - Crear (2.2) y editar (2.6) la partida entran antes que esta tabla. La **3.2** crea la inscripción al crear la partida y, en su migración, la de los másteres que juegan en las partidas que ya existan (normas aceptadas en `creada_en`). La **2.6** la crea o la borra al editar «Yo también juego».
 - **Si un jugador borra su cuenta,** en la misma transacción que el borrado de la cuenta:
@@ -1173,3 +1173,40 @@ Los avisos necesitan `expo-notifications`, un módulo nativo, así que hace falt
 - **13a.2 (servidor):** el registro de móviles, `ServicioAvisos` con las dos tablas, `objetivosAnteriores` en `ELIMINACION_ANULADA`, escuchar `ReporteRecibido`, la tarea de los avisos por reloj con `plazo_avisado`, el envío a Expo y el workflow del ping.
 - **13a.3 (app):** el permiso, el registro del token al entrar y su borrado al cerrar sesión, y abrir la pantalla que toca al pulsar un aviso.
 - **13a.4 (tests de aceptación):** los cinco criterios, con el enviador simulado.
+
+## Entradas tardías (PBI 16, #16)
+
+Si el máster marcó «Permitir entradas tardías» (`entradas_tardias`), se puede entrar con el código en una partida `EN_JUEGO`. No hay tabla nueva: el recién llegado tiene su `inscripcion` y su fila de `jugador_partida` como los demás.
+
+### Cuándo se admite
+
+`POST /inscripciones` admite la entrada en dos casos:
+
+- `EN_INSCRIPCION` y antes de `inicio_en`, como hasta ahora.
+- `EN_JUEGO`, con `entradas_tardias`, antes de `fin_en` y con al menos 2 vivos.
+
+En cualquier otro caso responde 409 `PARTIDA_NO_ABIERTA` (criterio 1). Siguen igual `NORMAS_NO_ACEPTADAS`, `ES_MASTER` y `YA_INSCRITO`, también para quien abandonó o fue expulsado, porque conserva su inscripción. La respuesta 201 es la misma que antes del arranque. `PartidaPublica.admiteEntrada` aplica las mismas reglas, para que la invitación enseñe «Acepto y me uno» solo cuando se puede.
+
+### Entrar en la cadena (criterios 2 y 3)
+
+En la transacción del alta, con la partida bloqueada:
+
+1. Se crea la inscripción y se guarda `JUGADOR_INSCRITO`, como en cualquier alta.
+2. Se elige un vivo al azar, P. El recién llegado, N, persigue al objetivo que tenía P, y P pasa a perseguir a N. El ciclo sigue siendo uno solo, y P recibe su objetivo nuevo al abrir la carta. P conserva su misión.
+3. La misión de N es una misión activa de la biblioteca, al azar, que no tenga ningún vivo; si no queda ninguna libre, se repite una. También en las partidas de misiones de la IA: no pasa por el máster.
+4. N tiene su fila `VIVO` en `jugador_partida`, con su secreto del código de vida, sin eliminaciones.
+5. Se guarda `JUGADOR_ENTRA_TARDE`.
+
+El aviso a P de que tiene objetivo nuevo no entra en esta PBI.
+
+### Eventos
+
+| Tipo | Cuándo | Datos | Tarea |
+|--|--|--|--|
+| `JUGADOR_ENTRA_TARDE` | Justo después del `JUGADOR_INSCRITO` de una entrada tardía | `inscripcionId` (N), `cazadorId` (P), `objetivoId` (el objetivo nuevo de N) y `misionId` (la de N) | 16.1 |
+
+### Quién hace qué
+
+- **16.1 (servidor):** este apartado, la entrada en la cadena, `admiteEntrada` y sus tests.
+- **16.2 (app):** «Acepto y me uno» desde la invitación de una partida empezada, si `admiteEntrada`, y abrir directamente la partida en juego.
+- **16.3 (tests de aceptación):** los tres criterios.

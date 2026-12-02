@@ -50,7 +50,7 @@ public class ControladorPartida {
 
     @GetMapping("/codigo/{codigo}")
     public Map<String, Object> obtenerPorCodigo(@PathVariable String codigo) {
-        return partidas.obtenerPorCodigo(codigo);
+        return partidas.obtenerPorCodigo(codigo, Instant.now(reloj));
     }
 
     private static UUID idPartida(String partidaId) {

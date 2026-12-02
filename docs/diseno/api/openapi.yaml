@@ -423,7 +423,10 @@ paths:
       summary: Inscribirme en una partida con su código
       description: |
         Solo con las normas aceptadas. Copia el horario lectivo de mi cuenta a esta partida.
-        Solo en partidas en inscripción; un máster que no juega no puede inscribirse.
+        En partidas en inscripción antes de la hora de arranque y, si el máster permitió las entradas
+        tardías, en partidas en juego antes del fin y con al menos 2 vivos (PBI 16): entonces entro en
+        la cadena en un sitio al azar, con una misión de la biblioteca. Un máster que no juega no
+        puede inscribirse.
       requestBody:
         required: true
         content:
@@ -444,7 +447,7 @@ paths:
         '401': { $ref: '#/components/responses/NoAutenticado' }
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
-          description: Ya estoy inscrito (`YA_INSCRITO`), soy el máster y no juego (`ES_MASTER`) o la partida ya no admite inscripciones (`PARTIDA_NO_ABIERTA`)
+          description: Ya estoy inscrito (`YA_INSCRITO`), soy el máster y no juego (`ES_MASTER`) o la partida no admite la entrada (`PARTIDA_NO_ABIERTA`; también en juego sin entradas tardías, después del fin o con un solo vivo)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1606,7 +1609,7 @@ components:
     PartidaPublica:
       description: Lo que ve quien abre el enlace antes de unirse
       type: object
-      required: [nombre, estado, inicioEn, finEn, aliasMaster, numInscritos]
+      required: [nombre, estado, inicioEn, finEn, aliasMaster, numInscritos, admiteEntrada]
       properties:
         nombre: { type: string }
         estado: { $ref: '#/components/schemas/EstadoPartida' }
@@ -1614,6 +1617,7 @@ components:
         finEn: { type: string, format: date-time }
         aliasMaster: { type: [string, 'null'], description: Nulo si el máster borró su cuenta }
         numInscritos: { type: integer, minimum: 0 }
+        admiteEntrada: { type: boolean, description: 'Si ahora se puede entrar con el código: en inscripción antes del arranque o, con entradas tardías, en juego antes del fin y con al menos 2 vivos (PBI 16)' }
     Alias:
       type: string
       pattern: '^[A-Za-z0-9_]{3,20}$'
