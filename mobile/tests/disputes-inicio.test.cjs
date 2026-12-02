@@ -35,6 +35,7 @@ test('13b.2: Inicio pinta las marcas roja y verde en las tarjetas y deja compact
   const { HomeScreen } = load('screens/HomeScreen.tsx', {
     'react-native': native,
     '@expo/vector-icons': { Ionicons: 'Ionicons' },
+    'react-native-svg': { __esModule: true, default: 'Svg', Line: 'Line' },
     '@react-navigation/native': { useIsFocused: () => true },
     '../api/game': { getMyGames: async () => games },
     '../components/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
@@ -47,7 +48,7 @@ test('13b.2: Inicio pinta las marcas roja y verde en las tarjetas y deja compact
   assert.equal(hasText('DISPUTA ABIERTA'), true);
   assert.equal(hasText('DISPUTA POR ARBITRAR'), true);
   assert.equal(tree.root.findByProps({ accessibilityLabel: 'Disputa abierta' }).props.style.some((style) => style?.backgroundColor === colors.danger), true);
-  assert.equal(tree.root.findByProps({ accessibilityLabel: '1 disputas por arbitrar' }).props.style.some((style) => style?.backgroundColor === colors.lime), true);
+  assert.equal(tree.root.findByProps({ accessibilityLabel: '1 disputa por arbitrar' }).props.style.some((style) => style?.backgroundColor === colors.lime), true);
 });
 
 test('13b.2: la carta compacta conserva ELIMINAR y un árbitro eliminado ve su marca (R12-51)', async () => {
