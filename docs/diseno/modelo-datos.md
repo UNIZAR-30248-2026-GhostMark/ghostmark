@@ -1192,7 +1192,7 @@ En cualquier otro caso responde 409 `PARTIDA_NO_ABIERTA` (criterio 1). Siguen ig
 En la transacción del alta, con la partida bloqueada:
 
 1. Se crea la inscripción y se guarda `JUGADOR_INSCRITO`, como en cualquier alta.
-2. Se elige un vivo al azar, P. El recién llegado, N, persigue al objetivo que tenía P, y P pasa a perseguir a N. El ciclo sigue siendo uno solo, y P recibe su objetivo nuevo al abrir la carta. P conserva su misión.
+2. Se elige un vivo al azar, P, entre los que no tienen abierta una disputa por negativa como cazador, para que esa disputa no se quede sin objeto. Si todos tienen una, se elige entre todos y la de P se cierra «sin objeto» (`DISPUTA_RESUELTA`), como al anular una eliminación. El recién llegado, N, persigue al objetivo que tenía P, y P pasa a perseguir a N. El ciclo sigue siendo uno solo, y P recibe su objetivo nuevo al abrir la carta. P conserva su misión.
 3. La misión de N es una misión activa de la biblioteca, al azar, que no tenga ningún vivo; si no queda ninguna libre, se repite una. También en las partidas de misiones de la IA: no pasa por el máster.
 4. N tiene su fila `VIVO` en `jugador_partida`, con su secreto del código de vida, sin eliminaciones.
 5. Se guarda `JUGADOR_ENTRA_TARDE`.
@@ -1204,6 +1204,7 @@ El aviso a P de que tiene objetivo nuevo no entra en esta PBI.
 | Tipo | Cuándo | Datos | Tarea |
 |--|--|--|--|
 | `JUGADOR_ENTRA_TARDE` | Justo después del `JUGADOR_INSCRITO` de una entrada tardía | `inscripcionId` (N), `cazadorId` (P), `objetivoId` (el objetivo nuevo de N) y `misionId` (la de N) | 16.1 |
+| `DISPUTA_RESUELTA` | Después del `JUGADOR_ENTRA_TARDE`, solo si P tenía una disputa por negativa abierta | Los de siempre, con `estado` `SIN_OBJETO` | 16.1 |
 
 ### Quién hace qué
 

@@ -17,6 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -119,6 +121,144 @@ class EntradaTardiaTest {
         unirse(registrar(), otra).then().statusCode(409)
                 .body("codigo", equalTo("PARTIDA_NO_ABIERTA"));
         assertEquals(0, eventos(otra, "JUGADOR_ENTRA_TARDE"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {3, 4, 10})
+    void conTresCuatroYDiezJugadoresElCicloSigueSiendoUnoSolo(int numJugadores) {
+        Mesa mesa = preparar(numJugadores, true);
+        arrancar(mesa);
+        Map<UUID, UUID> antes = objetivos(mesa);
+
+        UUID nuevo = UUID.fromString(unirse(registrar(), mesa).then().statusCode(201)
+                .extract().path("id"));
+
+        Map<UUID, UUID> despues = objetivos(mesa);
+        assertEquals(numJugadores + 1, despues.size());
+        comprobarCicloUnico(despues);
+        UUID cazador = cazadorDe(despues, nuevo);
+        assertEquals(antes.get(cazador), despues.get(nuevo));
+    }
+
+    @Test
+    void enElDueloFinalElRecienLlegadoCierraUnCicloDeTres() {
+        Mesa mesa = preparar(3, true);
+        arrancar(mesa);
+        Map<UUID, UUID> objetivos = objetivos(mesa);
+        UUID caido = objetivos.keySet().iterator().next();
+        UUID suCazador = cazadorDe(objetivos, caido);
+        jdbc.update("update jugador_partida set objetivo_id = ? where inscripcion_id = ?",
+                objetivos.get(caido), suCazador);
+        jdbc.update("update jugador_partida set estado = 'ELIMINADO', objetivo_id = null,"
+                + " mision_id = null, eliminado_en = now() where inscripcion_id = ?", caido);
+        Map<UUID, UUID> duelo = objetivos(mesa);
+        assertEquals(2, duelo.size());
+        comprobarCicloUnico(duelo);
+
+        UUID nuevo = UUID.fromString(unirse(registrar(), mesa).then().statusCode(201)
+                .extract().path("id"));
+
+        Map<UUID, UUID> despues = objetivos(mesa);
+        assertEquals(3, despues.size());
+        comprobarCicloUnico(despues);
+        assertEquals(duelo.get(cazadorDe(despues, nuevo)), despues.get(nuevo));
+    }
+
+    @Test
+    void quienAbandonoOFueExpulsadoNoVuelveAEntrarConElCodigo() {
+        Mesa mesa = preparar(4, true);
+        arrancar(mesa);
+        Persona seVa = mesa.jugadores().get(0);
+        Persona expulsado = mesa.jugadores().get(1);
+        given().port(puerto).auth().oauth2(seVa.token())
+                .post("/api/v1/partidas/{id}/abandono", mesa.id()).then().statusCode(204);
+        given().port(puerto).auth().oauth2(mesa.master().token()).contentType(ContentType.JSON)
+                .body(Map.of("inscripcionId", inscripcion(mesa, expulsado).toString()))
+                .post("/api/v1/partidas/{id}/expulsiones", mesa.id()).then().statusCode(204);
+
+        for (Persona fuera : List.of(seVa, expulsado)) {
+            unirse(fuera, mesa).then().statusCode(409).body("codigo", equalTo("YA_INSCRITO"));
+        }
+        assertEquals(2, contar("select count(*) from jugador_partida where partida_id = ?"
+                + " and estado in ('ABANDONADO', 'EXPULSADO')", mesa));
+        assertEquals(0, eventos(mesa, "JUGADOR_ENTRA_TARDE"));
+    }
+
+    @Test
+    void quienTieneUnaDisputaPorNegativaAbiertaNoPasaAPerseguirAlRecienLlegado() {
+        Mesa mesa = preparar(3, true);
+        arrancar(mesa);
+        Persona libre = mesa.jugadores().get(2);
+        List<String> disputas = new ArrayList<>();
+        for (Persona jugador : mesa.jugadores().subList(0, 2)) {
+            disputas.add(abrirNegativa(jugador, mesa));
+        }
+
+        for (int vez = 0; vez < 3; vez++) {
+            UUID nuevo = UUID.fromString(unirse(registrar(), mesa).then().statusCode(201)
+                    .extract().path("id"));
+            Map<UUID, UUID> despues = objetivos(mesa);
+            comprobarCicloUnico(despues);
+            UUID cazador = cazadorDe(despues, nuevo);
+            assertEquals(false, disputas.stream().anyMatch(id -> cazador.equals(jdbc
+                    .queryForObject("select cazador_id from disputa where id = ?::uuid",
+                            UUID.class, id))));
+        }
+        for (String id : disputas) {
+            assertEquals("ABIERTA", estadoDisputa(id));
+        }
+        assertEquals(true, objetivos(mesa).containsKey(inscripcion(mesa, libre)));
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .contentType(ContentType.JSON).body(Map.of("razon", "CAZADOR"))
+                .post("/api/v1/partidas/{id}/disputas/{disputa}/decision", mesa.id(),
+                        disputas.getFirst())
+                .then().statusCode(200).body("estado", equalTo("RESUELTA"));
+    }
+
+    @Test
+    void siTodosTienenUnaDisputaPorNegativaLaDelCazadorElegidoSeCierraSinObjeto() {
+        Mesa mesa = preparar(3, true);
+        arrancar(mesa);
+        Map<UUID, String> disputas = new HashMap<>();
+        for (Persona jugador : mesa.jugadores()) {
+            disputas.put(inscripcion(mesa, jugador), abrirNegativa(jugador, mesa));
+        }
+
+        UUID nuevo = UUID.fromString(unirse(registrar(), mesa).then().statusCode(201)
+                .extract().path("id"));
+
+        UUID cazador = cazadorDe(objetivos(mesa), nuevo);
+        for (Map.Entry<UUID, String> disputa : disputas.entrySet()) {
+            assertEquals(disputa.getKey().equals(cazador) ? "SIN_OBJETO" : "ABIERTA",
+                    estadoDisputa(disputa.getValue()));
+        }
+        assertEquals(1, contar("select count(*) from evento where partida_id = ?"
+                + " and tipo = 'DISPUTA_RESUELTA' and datos->>'disputaId' = '"
+                + disputas.get(cazador) + "' and datos->>'estado' = 'SIN_OBJETO'", mesa));
+    }
+
+    private UUID cazadorDe(Map<UUID, UUID> objetivos, UUID objetivo) {
+        List<UUID> cazadores = objetivos.entrySet().stream()
+                .filter(par -> objetivo.equals(par.getValue())).map(Map.Entry::getKey).toList();
+        assertEquals(1, cazadores.size());
+        return cazadores.getFirst();
+    }
+
+    private UUID inscripcion(Mesa mesa, Persona persona) {
+        return jdbc.queryForObject("select id from inscripcion where partida_id = ?"
+                + " and cuenta_id = ?", UUID.class, mesa.id(), persona.id());
+    }
+
+    private String abrirNegativa(Persona cazador, Mesa mesa) {
+        return given().port(puerto).auth().oauth2(cazador.token()).contentType(ContentType.JSON)
+                .body(Map.of("tipo", "NEGATIVA", "texto", "No me enseña el código."))
+                .post("/api/v1/partidas/{id}/disputas", mesa.id()).then().statusCode(201)
+                .extract().path("id");
+    }
+
+    private String estadoDisputa(String id) {
+        return jdbc.queryForObject("select estado from disputa where id = ?::uuid",
+                String.class, id);
     }
 
     private void comprobarCicloUnico(Map<UUID, UUID> objetivos) {
