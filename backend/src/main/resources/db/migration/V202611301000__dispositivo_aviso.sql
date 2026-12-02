@@ -6,3 +6,5 @@ create table dispositivo_aviso (
 );
 
 create index on dispositivo_aviso (cuenta_id);
+
+alter table disputa add column plazo_avisado timestamptz;

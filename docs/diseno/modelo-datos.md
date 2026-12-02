@@ -718,6 +718,7 @@ Copia del estado de cada disputa, que se actualiza en la misma transacción que 
 | `razon` | `varchar(10)` | `check (razon in ('CAZADOR', 'VICTIMA'))`; no nula si y solo si `estado = 'RESUELTA'` | A quién da la razón el árbitro |
 | `resuelta_por` | `varchar(10)` | `check (resuelta_por in ('MASTER', 'SORTEADO', 'ZONA', 'SALIDA'))`; no nula si y solo si `estado = 'RESUELTA'` | `ZONA`: anulada sola por un resultado de zona `DENTRO`. `SALIDA` (PBI 12a): perdida por quien abandona o es expulsado (R12-66) |
 | `abierta_en`, `respondida_en`, `cerrada_en` | `timestamptz` | `abierta_en` no nulo; los otros, nulos hasta que pasa | |
+| `plazo_avisado` | `timestamptz` | nulo | El `plazo_hasta` del que ya se avisó al árbitro (13a, ver «Avisos al móvil»). Lo añade la migración de la 13a.1 |
 
 - Migración: `V202611161900__disputa.sql`. Además del índice por `partida_id`, un índice parcial sobre `(cazador_id) where estado = 'ABIERTA'` para la regla del bloqueo, que se mira en cada eliminación.
 - **Borrar la cuenta:** la disputa no tiene datos de la persona; sus alias salen como «cuenta eliminada», como en el feed. Un jugador sin cuenta no puede ser sorteado.
@@ -800,7 +801,7 @@ Operación del servidor `anular(partida, eventoEliminacionId, ahora)`, dentro de
 | `DISPUTA_RESPONDIDA` | Responde el otro implicado | `disputaId`, `texto` | 11a.2 |
 | `DISPUTA_ARBITRO_SORTEADO` | Al abrirla con el máster implicado o sin cuenta, o al vencer el plazo | `disputaId`, `arbitroId`, `motivo` (`MASTER_IMPLICADO`, `PLAZO_VENCIDO`), `plazoHasta` | 11a.3 |
 | `DISPUTA_RESUELTA` | Decide el árbitro, la zona es `DENTRO` o se queda sin objeto | `disputaId`, `estado` (`RESUELTA`, `SIN_OBJETO`), `razon` y `resueltaPor` (nulos en `SIN_OBJETO`) | 11a.2 (sin objeto), 11a.3 |
-| `ELIMINACION_ANULADA` | Se anula una eliminación | `eventoEliminacionId`, `anuladas` (ids de sus `JUGADOR_ELIMINADO`, también la disputada), `revividos`, `orden` (el ciclo nuevo) y `misiones` (`[{inscripcionId, misionId}]`, las sustituidas) | 11b.1, 11b.2 |
+| `ELIMINACION_ANULADA` | Se anula una eliminación | `eventoEliminacionId`, `anuladas` (ids de sus `JUGADOR_ELIMINADO`, también la disputada), `revividos`, `orden` (el ciclo nuevo), `misiones` (`[{inscripcionId, misionId}]`, las sustituidas) y, desde la 13a.2, `objetivosAnteriores` (`[{inscripcionId, objetivoId}]`, el objetivo de cada vivo antes de rehacer el ciclo) | 11b.1, 11b.2, 13a.2 |
 
 Al reconstruir el estado, `disputa` tiene que coincidir con estos eventos y `jugador_partida` con el efecto de `ELIMINACION_ANULADA`.
 
@@ -1076,6 +1077,14 @@ El test de reconstruir el estado (4.6) solo vale para partidas sin cerrar: las c
 
 La aplicación avisa al móvil de lo que exige una reacción (§9.3 de la Descripción). El servidor guarda el identificador de aviso de cada móvil (el token de Expo), decide qué aviso genera cada acontecimiento y a quién va, y lo envía con el servicio de avisos de Expo, que lo entrega en Android a través de Firebase Cloud Messaging. El aviso no lleva datos de la partida que no deba ver quien mira la pantalla de bloqueo.
 
+| Criterio de #13 | Qué lo cumple |
+|--|--|
+| 1. Avisos de la partida (arrancada o cancelada, objetivo no disponible o disponible, objetivo o misión cambiados por una anulación, expulsión, cerrada con el Wrapped) | Primera tabla de «Qué genera cada aviso» y la tarea de los avisos por reloj |
+| 2. Avisos de disputa a cazador y víctima, y de arbitrar al sorteado | Primera tabla, con la fila de `disputa` confirmada |
+| 3. Avisos al máster (disputa pendiente, plazo a punto de vencer, misiones de la IA, reporte recibido) | Primera tabla, `ReporteRecibido` y la tarea de los avisos por reloj |
+| 4. Solo a quien le toca, sin datos que no pueda ver; sin permiso la app funciona igual | «Qué lleva un aviso» y «A quién no»; «Registrar el móvil» |
+| 5. Borrar la cuenta borra el identificador del móvil | `dispositivo_aviso` con `on delete cascade` |
+
 ```mermaid
 erDiagram
     cuenta ||--o{ dispositivo_aviso : "móviles"
@@ -1096,58 +1105,71 @@ erDiagram
 | `token` | `varchar(200)` | no nulo; único; `check` con la forma `ExponentPushToken[…]` | Lo da `expo-notifications` en el móvil. Si otra cuenta registra el mismo token (se cambia de cuenta en el mismo móvil), pasa a la nueva |
 | `registrado_en` | `timestamptz` | no nulo | |
 
-- Migración: `V202611301000__dispositivo_aviso.sql` (13a.1).
-- **Borrar la cuenta (criterio 3):** sus filas se borran con ella (`on delete cascade`). Esta PBI no guarda nada más de la persona: los avisos no se guardan, se envían y se olvidan.
+- Migración (13a.1): `V202611301000__dispositivo_aviso.sql`, que también añade `disputa.plazo_avisado` (ver «Avisos por reloj»). Se renombra con la fecha del día en que se abre la PR, que tiene que quedar por detrás de las migraciones de la 12a.1 y la 14.1.
+- **Borrar la cuenta (criterio 5):** sus filas se borran con ella (`on delete cascade`). Esta PBI no guarda nada más de la persona: los avisos no se guardan, se envían y se olvidan.
 
 ### Registrar el móvil
 
 - La app pide el permiso de avisos al entrar por primera vez con la cuenta (13a.3). Si lo concede, obtiene el token con `getExpoPushTokenAsync` (con el `projectId` de EAS) y llama a `POST /cuentas/yo/dispositivos` con `{token}`. Si el token ya estaba registrado, se reasigna a esta cuenta; responde 204 en los dos casos. Un token con otra forma es 400 `DATOS_NO_VALIDOS`.
 - Al cerrar sesión, la app llama a `DELETE /cuentas/yo/dispositivos/{token}` (204, también si no existía) para que ese móvil deje de recibir los avisos de la cuenta.
-- Sin permiso no hay token ni avisos, y el juego sigue igual: los avisos ayudan, pero nada depende de ellos.
+- Sin permiso no hay token ni avisos, y el juego sigue igual (criterio 4): los avisos ayudan, pero nada depende de ellos.
 
 ### Qué genera cada aviso y a quién va
 
-`ServicioEvento.guardar` publica, después de guardar cada evento, un evento de Spring con la partida, el tipo y los datos. `ServicioAvisos` lo escucha con `@TransactionalEventListener(phase = AFTER_COMMIT)`: si la operación falla y se deshace, no sale ningún aviso, y el envío no alarga la transacción ni la respuesta. Las tablas se leen ya confirmadas, así que «quién» se calcula con el estado posterior al evento.
+`ServicioEvento.guardar` publica, después de guardar cada evento, un evento de Spring (`EventoGuardado`) con la partida, el tipo y los datos. `ServicioAvisos` lo escucha con `@TransactionalEventListener(phase = AFTER_COMMIT)`: si la operación falla y se deshace, no sale ningún aviso. Como `AFTER_COMMIT` corre en el hilo de la petición, el cálculo de destinatarios y el envío pasan a un hilo propio, y la respuesta no espera a Expo. Las tablas se leen ya confirmadas: «quién» se decide con el estado posterior al evento y, en las disputas, con la fila de `disputa` (si sigue abierta y quién la arbitra), no con los datos del evento, porque `DISPUTA_ABIERTA` lleva siempre `arbitroId` nulo.
 
-| Aviso (§9.3) | Lo genera | Lo recibe |
-|--|--|--|
-| Partida arrancada | `PARTIDA_ARRANCADA` | Inscritos y máster |
-| Partida cancelada por falta de jugadores | `PARTIDA_CANCELADA` | Inscritos y máster |
-| Estás bloqueado por una disputa | `DISPUTA_ABIERTA` de tipo `ELIMINACION` | El cazador |
-| Ya puedes eliminar | `DISPUTA_RESUELTA` de una disputa de tipo `ELIMINACION`, si el cazador ya no tiene otra abierta | El cazador |
-| Disputa pendiente de resolver | `DISPUTA_ABIERTA` con el máster como árbitro (`arbitroId` nulo) | El máster |
-| Te toca arbitrar una disputa | `DISPUTA_ARBITRO_SORTEADO` | El sorteado |
-| Disputa resuelta | `DISPUTA_RESUELTA` con `estado = RESUELTA` | Cazador y víctima |
-| Tu objetivo, o tu misión, han cambiado | `ELIMINACION_ANULADA` | Cada vivo cuyo objetivo cambió con el `orden` nuevo o que aparece en `misiones` |
-| Misiones de la IA pendientes de aprobar | `MISIONES_GENERADAS` | El máster |
-| Has sido expulsado | `JUGADOR_EXPULSADO` (12a.2) | El expulsado |
-| Reporte recibido | Al guardar un reporte de conducta o de una misión de la IA (12b.1, que llama a `ServicioAvisos`, porque el reporte no es un evento de la partida) | El máster. El reporte de una misión de la biblioteca no genera aviso: lo revisa el equipo de Ghostmark fuera de la app |
-| Partida cerrada y Wrapped disponible | `PARTIDA_CERRADA` | Inscritos y máster |
+| Aviso (§9.3) | `tipo` | Lo genera | Lo recibe |
+|--|--|--|--|
+| Partida arrancada | `PARTIDA_ARRANCADA` | `PARTIDA_ARRANCADA` | Inscritos y máster |
+| Partida cancelada (por falta de jugadores o porque el máster borró su cuenta, R12-94, con el motivo en el texto) | `PARTIDA_CANCELADA` | `PARTIDA_CANCELADA` | Inscritos y máster |
+| Estás bloqueado por una disputa | `DISPUTA_BLOQUEA_CAZADOR` | `DISPUTA_ABIERTA`, si la disputa es de tipo `ELIMINACION` y sigue abierta | El cazador, solo si sigue `VIVO` |
+| Ya puedes eliminar | `CAZADOR_PUEDE_ELIMINAR` | `DISPUTA_RESUELTA` sin objeto de una disputa `ELIMINACION`, si el cazador ya no tiene otra abierta | El cazador, solo si sigue `VIVO` |
+| Disputa pendiente de resolver | `DISPUTA_PENDIENTE_MASTER` | `DISPUTA_ABIERTA` si la disputa sigue abierta sin árbitro sorteado; o `DISPUTA_ARBITRO_SORTEADO` si nadie más puede arbitrar y la fila queda sin árbitro | El máster |
+| Te toca arbitrar una disputa | `DISPUTA_ARBITRO_SORTEADO` | `DISPUTA_ARBITRO_SORTEADO`, con el árbitro de la fila | El sorteado |
+| Disputa resuelta | `DISPUTA_RESUELTA` | `DISPUTA_RESUELTA` con `estado = RESUELTA` | Cazador y víctima. Si el cazador sigue `VIVO` y ya no tiene otra disputa de eliminación abierta, su texto dice también que ya puede eliminar: un solo aviso |
+| Tu objetivo, o tu misión, han cambiado | `OBJETIVO_O_MISION_CAMBIADA` | `ELIMINACION_ANULADA` | Cada vivo cuyo objetivo en `orden` es distinto del de `objetivosAnteriores`, y cada uno de `misiones` |
+| Misiones de la IA pendientes de aprobar | `MISIONES_IA_PENDIENTES` | `MISIONES_GENERADAS` con alguna misión en `misionIds` (con 0 propuestas no hay aviso, R12-94) | El máster |
+| Has sido expulsado | `JUGADOR_EXPULSADO` | `JUGADOR_EXPULSADO` (12a.2) | El expulsado |
+| Reporte recibido | `REPORTE_RECIBIDO` | `ReporteRecibido`, evento de Spring que publica la 12b.1 al guardar cualquier reporte, también el de una misión de la biblioteca (R12-55); el reporte no es un evento de la partida | El máster |
+| Partida cerrada y Wrapped disponible | `PARTIDA_CERRADA` | `PARTIDA_CERRADA` | Inscritos y máster |
 
-Dos avisos no salen de un evento, sino del reloj. Los envía la tarea programada de los avisos, que se ejecuta en cada cambio de tramo de 30 minutos (las franjas del horario empiezan siempre en punto o y media) y cada minuto para los plazos:
+`ELIMINACION_ANULADA` guarda en `objetivosAnteriores` el objetivo que tenía cada vivo antes de rehacer el ciclo (ver «Eventos» de las disputas): con solo el `orden` nuevo no se puede saber a quién le ha cambiado.
 
-| Aviso (§9.3) | Cuándo | Lo recibe |
-|--|--|--|
-| Tu objetivo no está disponible (con la hora a la que vuelve) / ya está disponible | Al empezar o acabar un tramo, si `HorarioLectivo.noDisponible` del objetivo cambia respecto al tramo anterior | El cazador |
-| El plazo para resolver una disputa está a punto de vencer | 1 h antes de `plazo_hasta` de una disputa `ABIERTA` | El árbitro actual (el máster o el sorteado) |
+### Avisos por reloj
 
-- **Qué lleva un aviso:** título y texto fijos por tipo y, en `data`, `tipo` y `partidaId` (y `disputaId` cuando lo hay) para que la app abra la pantalla que toca (13a.3). **Nunca** lleva el alias del objetivo, la misión, el código de vida ni el resultado de zona: se ven en la pantalla de bloqueo y en el móvil de quien lo mire. Por ejemplo, «Tu objetivo ya está disponible» o «Te toca arbitrar una disputa en Killer EINA»; el nombre de la partida sí, porque ya lo saben todos sus jugadores.
+Dos avisos no salen de un evento, sino de la tarea programada de los avisos, que se ejecuta cada minuto:
+
+| Aviso (§9.3) | `tipo` | Cuándo | Lo recibe |
+|--|--|--|--|
+| Tu objetivo no está disponible (con la hora a la que vuelve) / ya está disponible | `OBJETIVO_NO_DISPONIBLE` / `OBJETIVO_DISPONIBLE` | En cada cambio de tramo de 30 minutos (las franjas empiezan siempre en punto o y media), si el objetivo entra o sale de clase. Solo cuenta el horario del objetivo (R12-92): que el cazador esté en clase no genera aviso | El cazador |
+| El plazo para resolver una disputa está a punto de vencer | `PLAZO_DISPUTA_PROXIMO` | En la primera revisión en que falta 1 h o menos para `plazo_hasta` de una disputa `ABIERTA`. Se guarda en `disputa.plazo_avisado` el plazo del que se avisó: se avisa una sola vez y no se pierde si la tarea se retrasa. Otro sorteo cambia `plazo_hasta` y el aviso vuelve a salir para el nuevo árbitro (R12-93) | El árbitro actual: el máster o el sorteado |
+
+**Render dormido (R12-91).** El servidor gratuito de Render se duerme tras 15 minutos sin tráfico, y dormido no ejecuta la tarea. Para que los avisos por reloj salgan a su hora, un workflow de GitHub Actions con `schedule` llama a `GET /api/v1/health` cada 10 minutos. Mientras el servidor está despierto, sus tareas consultan la base de datos cada minuto, así que Neon tampoco se suspende. Con los planes gratuitos:
+
+- Render da 750 horas al mes por espacio de trabajo: un servicio despierto todo el mes gasta unas 744.
+- Neon da 100 CU-horas al mes: despierta todo el mes, la base de datos a 0,25 CU gastaría unas 186 y se suspendería a mitad de mes.
+
+Por eso el ping solo va de lunes a viernes de 8:00 a 21:00 (hora de Madrid), unas 286 horas al mes y unas 72 CU-horas, con el cómputo de Neon fijado a 0,25 CU. Fuera de ese horario, un aviso por reloj sale cuando el servidor despierta con la siguiente petición. GitHub no garantiza la puntualidad de `schedule`: un ping que se retrasa solo retrasa ese aviso.
+
+### Qué lleva un aviso y a quién no (criterio 4)
+
+- **Qué lleva:** título y texto fijos por tipo y, en `data`, `tipo` y `partidaId` (y `disputaId` cuando lo hay) para que la app abra la pantalla que toca (13a.3). **Nunca** lleva el alias del objetivo, la misión, el código de vida ni el resultado de zona: se ven en la pantalla de bloqueo y en el móvil de quien lo mire. Por ejemplo, «Tu objetivo ya está disponible» o «Te toca arbitrar una disputa en Killer EINA»; el nombre de la partida sí, porque ya lo saben todos sus jugadores.
 - **A quién no:** a quien no tiene cuenta (inscripción con `cuenta_id` nulo), ni a quien ya no está en la partida (abandonado o expulsado), salvo el aviso de expulsión y el de cierre.
 
 ### Envío
 
 - `POST https://exp.host/--/api/v2/push/send` con una lista de mensajes (hasta 100 por petición), uno por token del destinatario. Si existe la variable de entorno `EXPO_ACCESS_TOKEN` (en Render), se manda como `Authorization: Bearer`.
-- Expo responde un ticket por mensaje. Un ticket con error `DeviceNotRegistered` borra ese token. Cualquier otro fallo (red, 5xx o cuota) se registra en el log con nivel WARN y no se reintenta: un aviso perdido no rompe el juego, porque la app enseña el estado al abrirse.
-- El cliente de Expo va detrás de una interfaz `EnviadorAvisos`. En los tests se sustituye por uno simulado que guarda los mensajes, para comprobar qué aviso sale y a quién sin llamar a Expo.
+- Expo responde un ticket por mensaje. Un ticket con error `DeviceNotRegistered` borra ese token en una transacción nueva, fuera de la del evento. Cualquier otro fallo (red, 5xx o cuota) se registra en el log con nivel WARN y no se reintenta: un aviso perdido no rompe el juego, porque la app enseña el estado al abrirse.
+- El cliente de Expo va detrás de una interfaz `EnviadorAvisos`. En los tests se sustituye por uno simulado que guarda los mensajes y trabaja en el mismo hilo, para comprobar qué aviso sale y a quién sin llamar a Expo.
 - **Firebase:** Expo entrega en Android a través de Firebase Cloud Messaging. La clave de la cuenta de servicio de FCM se sube a EAS con `eas credentials` y el `google-services.json` del proyecto de Firebase, como variable de EAS de tipo fichero (`GOOGLE_SERVICES_JSON`), que lee `mobile/app.config.js` al compilar. Ninguno de los dos está en el repositorio.
 
 ### APK 0.5.0
 
-Los avisos necesitan `expo-notifications`, un módulo nativo, así que hace falta un APK nuevo. Para que el resto del sprint se publique con actualizaciones de Expo, el 0.5.0 lleva todos los módulos nativos del sprint 4: `expo-notifications` (13a), `expo-sharing` y `react-native-view-shot` (compartir el Wrapped como imagen, 14), `expo-file-system` (elegir el `.ics`, 17) y el icono de la app (#353). La versión sube a 0.5.0 en `app.json` y `package.json`; los móviles con el 0.4.0 dejan de recibir actualizaciones y tienen que instalar el 0.5.0.
+Los avisos necesitan `expo-notifications`, un módulo nativo, así que hace falta un APK nuevo. Para que el resto del sprint se publique con actualizaciones de Expo, el 0.5.0 lleva todos los módulos nativos del sprint 4: `expo-notifications` (13a), `expo-sharing` y `react-native-view-shot` (compartir el Wrapped como imagen, 14), `expo-file-system` (elegir el `.ics`, 17) y el icono de la app (#353, que llega con la #415). La versión sube a 0.5.0 en `app.json` y `package.json`. El APK se genera desde `main` al fusionar esta PR: desde ese momento los móviles con el 0.4.0 dejan de recibir actualizaciones y tienen que instalar el 0.5.0.
 
 ### Quién hace qué
 
 - **13a.1 (diseño):** este apartado, la migración, el contrato y el APK 0.5.0.
-- **13a.2 (servidor):** el registro de móviles, `ServicioAvisos` con la tabla de arriba, la tarea programada y el envío a Expo.
+- **13a.2 (servidor):** el registro de móviles, `ServicioAvisos` con las dos tablas, `objetivosAnteriores` en `ELIMINACION_ANULADA`, escuchar `ReporteRecibido`, la tarea de los avisos por reloj con `plazo_avisado`, el envío a Expo y el workflow del ping.
 - **13a.3 (app):** el permiso, el registro del token al entrar y su borrado al cerrar sesión, y abrir la pantalla que toca al pulsar un aviso.
-- **13a.4 (tests de aceptación):** los criterios 1 y 3 con el enviador simulado.
+- **13a.4 (tests de aceptación):** los cinco criterios, con el enviador simulado.
