@@ -22,7 +22,7 @@ Al guardar se envía el horario en JSON, con las franjas editadas.
 Desde `mobile`, con las dependencias instaladas:
 
 ```powershell
-node --test tests/acceptance-ics-schedule.test.cjs
+npx.cmd jest tests/acceptance-ics-schedule.test.cjs
 npm.cmd test
 ```
 

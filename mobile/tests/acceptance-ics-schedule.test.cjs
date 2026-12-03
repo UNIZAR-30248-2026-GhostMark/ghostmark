@@ -2,12 +2,23 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { test } = require('node:test');
+const { afterEach, jest, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
+
+let tree;
+
+afterEach(async () => {
+  try {
+    if (tree) await act(async () => tree.unmount());
+  } finally {
+    tree = undefined;
+    jest.restoreAllMocks();
+  }
+});
 
 const schedulePath = '/api/v1/cuentas/yo/horario';
 const savedSchedule = { franjas: [{ dia: 4, horaInicio: '14:30' }] };
@@ -48,20 +59,16 @@ function loadApp(fixture) {
 
   function load(file) {
     if (cache.has(file)) return cache.get(file).exports;
-    const source = fs.readFileSync(file, 'utf8');
-    const code = ts.transpileModule(source, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-    }).outputText;
     const module = { exports: {} };
     cache.set(file, module);
-    new Function('require', 'module', 'exports', code)((id) => {
+    loadSource(file, (id) => {
       if (id in nativeModules) return nativeModules[id];
       if (!id.startsWith('.')) return require(id);
       const base = path.resolve(path.dirname(file), id);
       const target = [`${base}.ts`, `${base}.tsx`].find((candidate) => fs.existsSync(candidate));
-      assert.ok(target, `No se ha encontrado el módulo real ${id}`);
+      assert.ok(target !== undefined, `No se ha encontrado el módulo real ${id}`);
       return load(target);
-    }, module, module.exports);
+    }, module);
     return module.exports;
   }
 
@@ -72,15 +79,13 @@ function loadApp(fixture) {
   };
 }
 
-async function openSchedule(t, fixture) {
-  const request = t.mock.method(globalThis, 'fetch', async (_url, options) => {
+async function openSchedule(fixture) {
+  const request = jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, options) => {
     return Response.json(options.method === 'PUT' ? JSON.parse(options.body) : savedSchedule);
   });
   const { ScheduleScreen, WeeklyScheduleGrid, selectedSlotsToSchedule } = loadApp(fixture);
-  const back = t.mock.fn();
+  const back = jest.fn();
   const navigation = { canGoBack: () => true, goBack: back };
-  let tree;
-  t.after(async () => { if (tree) await act(async () => tree.unmount()); });
   await act(async () => {
     tree = create(React.createElement(ScheduleScreen, { navigation, route: {} }));
   });
@@ -93,7 +98,7 @@ async function openSchedule(t, fixture) {
     const button = tree.root.findAllByType('Pressable').find((node) =>
       node.props.accessibilityLabel === label
       || node.findAllByType('Text').some((text) => text.props.children === label));
-    assert.ok(button, `Debe aparecer el botón «${label}»`);
+    assert.ok(button !== undefined, `Debe aparecer el botón «${label}»`);
     assert.ok(!button.props.disabled, `El botón «${label}» debe estar disponible`);
     await act(async () => button.props.onPress());
   }
@@ -103,7 +108,7 @@ async function openSchedule(t, fixture) {
     press,
     texts,
     gridSchedule: () => selectedSlotsToSchedule(tree.root.findByType(WeeklyScheduleGrid).props.selectedSlots),
-    calls: () => request.mock.calls.map(({ arguments: [url, options] }) => ({
+    calls: () => Array.from(request.mock.calls, ([url, options]) => ({
       path: new URL(url).pathname,
       method: options.method ?? 'GET',
       body: options.body === undefined ? undefined : JSON.parse(options.body),
@@ -113,8 +118,8 @@ async function openSchedule(t, fixture) {
 
 const loadCall = { path: schedulePath, method: 'GET', body: undefined };
 
-test('CA1 - el horario semanal aparece en la rejilla y se corrige antes de guardarlo', async (t) => {
-  const app = await openSchedule(t, 'horario-semanal.ics');
+test('CA1 - el horario semanal aparece en la rejilla y se corrige antes de guardarlo', async () => {
+  const app = await openSchedule('horario-semanal.ics');
   assert.deepEqual(app.gridSchedule(), savedSchedule);
 
   await app.press('Importar calendario ICS');
@@ -142,7 +147,7 @@ test('CA1 - el horario semanal aparece en la rejilla y se corrige antes de guard
 
   await app.press('CONFIRMAR HORARIO');
   assert.deepEqual(app.calls(), [loadCall, { path: schedulePath, method: 'PUT', body: correctedSchedule }]);
-  assert.equal(app.back.mock.callCount(), 1);
+  assert.equal(app.back.mock.calls.length, 1);
 });
 
 const rejectedCalendars = [
@@ -159,8 +164,8 @@ const rejectedCalendars = [
 ];
 
 for (const { name, fixture, message } of rejectedCalendars) {
-  test(`CA2 - ${name} deja el horario anterior y muestra un error`, async (t) => {
-    const app = await openSchedule(t, fixture);
+  test(`CA2 - ${name} deja el horario anterior y muestra un error`, async () => {
+    const app = await openSchedule(fixture);
     assert.deepEqual(app.gridSchedule(), savedSchedule);
     assert.ok(!app.texts().includes(message));
 
