@@ -34,7 +34,7 @@ import { ScanInvitationScreen } from "../screens/ScanInvitationScreen";
 import { WaitingRoomScreen } from "../screens/WaitingRoomScreen";
 import { createInvitationInbox } from "../utils/invitation";
 import { serverWakeupMessage, useServerWakeupNotice } from "../utils/serverWakeup";
-import { HomeScreen } from "../screens/HomeScreen";
+import { HomeScreen, openGame } from "../screens/HomeScreen";
 import { LocationConsentScreen } from "../screens/LocationConsentScreen";
 import { ProfileScreen } from "../screens/ProfileScreen";
 import { SignInScreen } from "../screens/SignInScreen";
@@ -84,13 +84,14 @@ export function RootNavigator() {
     if (!navigationRef.isReady()) return;
     const destination = notificationDestination(data);
     if (destination.screen === "Home") navigationRef.navigate("Home");
-    else if (destination.screen === "GameEnded") {
-      // La pantalla de fin necesita el resumen completo; el Wrapped sigue siendo una acción opcional desde ella (R12-86).
+    else if (destination.screen === "Game") {
+      // Como al tocarla en Inicio: la cerrada abre el fin (el Wrapped es opcional desde ella, R12-86),
+      // la cancelada su pantalla, la que está en inscripción la sala de espera y el jugador su carta.
       void getMyGames()
         .then((games) => {
-          const game = games.find((item) => item.id === destination.gameId && item.estado === "CERRADA");
+          const game = games.find((item) => item.id === destination.gameId);
           if (!navigationRef.isReady()) return;
-          if (game) navigationRef.navigate("GameEnded", { game });
+          if (game) openGame(navigationRef, game);
           else navigationRef.navigate("Home");
         })
         .catch(() => {
@@ -99,8 +100,7 @@ export function RootNavigator() {
     }
     else if (destination.screen === "Dispute") navigationRef.navigate("Dispute", { gameId: destination.gameId, disputeId: destination.disputeId });
     else if (destination.screen === "DisputeList") navigationRef.navigate("DisputeList", { gameId: destination.gameId });
-    else if (destination.screen === "MissionCard") navigationRef.navigate("MissionCard", { gameId: destination.gameId });
-    else navigationRef.navigate("GameTab", { gameId: destination.gameId });
+    else navigationRef.navigate("MissionCard", { gameId: destination.gameId });
   }, []);
 
   const prepareNotifications = useCallback(() => {

@@ -99,7 +99,8 @@ export function HomeScreen({ navigation, route }: Props) {
 }
 
 function Header() { return <View style={styles.header}><View style={[styles.brand, bangersLayout.brand]}><Image accessibilityLabel="GhostMark" source={require("../../assets/ghosts/fantasma-saluda.png")} style={styles.brandGhost} /><Text style={[styles.brandText, bangersLayout.brandText]}>GHOSTMARK</Text></View><View style={styles.notification}><Ionicons color={colors.text} name="notifications-outline" size={22} /></View></View>; }
-function openGame(navigation: Props["navigation"], game: GameSummary) {
+/** Abre una partida en la pantalla que le toca según su estado y el del jugador: desde Inicio y desde un aviso (13a.3). */
+export function openGame(navigation: Pick<Props["navigation"], "navigate">, game: GameSummary) {
   if (isOutOfGame(game)) navigation.navigate("OutOfGame", { game });
   else if (game.estado === "CERRADA") navigation.navigate("GameEnded", { game });
   else if (game.estado === "EN_JUEGO" && game.soyMaster) navigation.navigate("GameTab", { gameId: game.id });

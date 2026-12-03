@@ -10,14 +10,16 @@ test("cada aviso de la 13a.1 se reconoce y se enruta sin datos sensibles", () =>
     const data = notifications.notificationData({ tipo, partidaId: "partida-1" });
     assert.deepEqual(data, { tipo, partidaId: "partida-1", disputaId: undefined });
     const destination = notifications.notificationDestination(data);
-    const expected = tipo === "JUGADOR_EXPULSADO" ? "Home" : tipo === "PARTIDA_CERRADA" ? "GameEnded" : tipo === "OBJETIVO_DISPONIBLE" ? "MissionCard" : tipo.includes("DISPUTA") || tipo === "PLAZO_DISPUTA_PROXIMO" ? "DisputeList" : "GameTab";
+    const expected = tipo === "JUGADOR_EXPULSADO" ? "Home" : tipo === "OBJETIVO_DISPONIBLE" ? "MissionCard" : tipo.includes("DISPUTA") || tipo === "PLAZO_DISPUTA_PROXIMO" ? "DisputeList" : "Game";
     assert.equal(destination.screen, expected);
   }
 });
 
-test("expulsión vuelve a Partidas, el cierre abre el fin y el objetivo disponible abre la carta", () => {
+test("expulsión vuelve a Partidas, el objetivo disponible abre la carta y los demás abren la partida como Inicio", () => {
   assert.deepEqual(notifications.notificationDestination({ tipo: "JUGADOR_EXPULSADO", partidaId: "partida-1" }), { screen: "Home" });
-  assert.deepEqual(notifications.notificationDestination({ tipo: "PARTIDA_CERRADA", partidaId: "partida-1" }), { screen: "GameEnded", gameId: "partida-1" });
+  for (const tipo of ["PARTIDA_CERRADA", "PARTIDA_CANCELADA", "PARTIDA_ARRANCADA", "MISIONES_IA_PENDIENTES", "OBJETIVO_O_MISION_CAMBIADA"]) {
+    assert.deepEqual(notifications.notificationDestination({ tipo, partidaId: "partida-1" }), { screen: "Game", gameId: "partida-1" });
+  }
   assert.deepEqual(notifications.notificationDestination({ tipo: "OBJETIVO_DISPONIBLE", partidaId: "partida-1" }), { screen: "MissionCard", gameId: "partida-1" });
 });
 

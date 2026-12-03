@@ -24,10 +24,10 @@ export type NotificationData = {
   disputaId?: string;
 };
 
+// «Game»: la partida se abre como desde Inicio (carta, pestaña del máster, sala de espera, cancelada, fin o fuera de la partida).
 export type NotificationDestination =
   | { screen: "Home" }
-  | { screen: "GameEnded"; gameId: string }
-  | { screen: "GameTab"; gameId: string }
+  | { screen: "Game"; gameId: string }
   | { screen: "MissionCard"; gameId: string }
   | { screen: "DisputeList"; gameId: string }
   | { screen: "Dispute"; gameId: string; disputeId: string };
@@ -46,12 +46,11 @@ export function notificationData(value: unknown): NotificationData | undefined {
 export function notificationDestination(data: NotificationData): NotificationDestination {
   if (!data.partidaId) return { screen: "Home" };
   if (data.tipo === "JUGADOR_EXPULSADO") return { screen: "Home" };
-  if (data.tipo === "PARTIDA_CERRADA") return { screen: "GameEnded", gameId: data.partidaId };
   if (data.tipo === "OBJETIVO_DISPONIBLE") return { screen: "MissionCard", gameId: data.partidaId };
   if (data.disputaId) return { screen: "Dispute", gameId: data.partidaId, disputeId: data.disputaId };
   if (data.tipo.includes("DISPUTA") || data.tipo === "PLAZO_DISPUTA_PROXIMO") {
     return { screen: "DisputeList", gameId: data.partidaId };
   }
-  return { screen: "GameTab", gameId: data.partidaId };
+  return { screen: "Game", gameId: data.partidaId };
 }
 
