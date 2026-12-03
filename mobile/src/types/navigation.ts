@@ -6,6 +6,8 @@ export type RootStackParamList = {
   AvailabilityConsent: undefined;
   Profile: undefined;
   Home: { createdGame?: import("./game").GameSummary } | undefined;
+  InvitationInbox: undefined;
+  InvitationDetail: { invitation: import("../api/game").GameInvitation };
   CreateGameData: undefined;
   CreateGameRules: { game: import("./game").GameDraft; startLabel: string; endLabel: string };
   CreateGameMissions: { configuration: Omit<import("./game").GameConfiguration, "tipoMisiones"> };

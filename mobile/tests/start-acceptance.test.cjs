@@ -81,7 +81,10 @@ for (const position of ['única partida', 'otra partida']) {
       navigation: { navigate: (...args) => { destination = args; } },
       route: { params: { createdGame: game } },
     });
-    assert.deepEqual(calls, [['GET', '/api/v1/cuentas/yo/partidas']]);
+    assert.deepEqual(calls, [
+      ['GET', '/api/v1/cuentas/yo/partidas'],
+      ['GET', '/api/v1/cuentas/yo/invitaciones'],
+    ]);
     const card = tree.root.findAllByType('Pressable').find((node) =>
       node.findAllByType('Text').some((text) => text.props.children === game.nombre));
     assert.ok(card, 'La partida del inscrito sigue visible');
