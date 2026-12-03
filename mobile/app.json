@@ -3,7 +3,7 @@
     "name": "GhostMark",
     "slug": "ghostmark",
     "scheme": "ghostmark",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "icon": "./assets/app-icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
@@ -24,7 +24,9 @@
         {
           "locationWhenInUsePermission": "GhostMark usa tu ubicación solo para comprobar zonas seguras al eliminar."
         }
-      ]
+      ],
+      "expo-notifications",
+      "expo-sharing"
     ],
     "extra": {
       "eas": {

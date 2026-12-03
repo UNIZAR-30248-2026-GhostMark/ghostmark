@@ -207,6 +207,37 @@ paths:
               schema: { $ref: '#/components/schemas/Horario' }
         '400': { $ref: '#/components/responses/DatosNoValidos' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
+  /api/v1/cuentas/yo/dispositivos:
+    post:
+      tags: [cuenta]
+      operationId: registrarDispositivo
+      summary: Registrar el móvil para recibir avisos
+      description: |
+        Guarda el token de avisos de Expo del móvil (13a). Si el token ya estaba registrado, aunque fuera
+        con otra cuenta, pasa a esta. Los dispositivos se borran con la cuenta.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Dispositivo' }
+      responses:
+        '204': { description: Móvil registrado }
+        '400': { $ref: '#/components/responses/DatosNoValidos' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+  /api/v1/cuentas/yo/dispositivos/{token}:
+    delete:
+      tags: [cuenta]
+      operationId: borrarDispositivo
+      summary: Dejar de recibir avisos en este móvil
+      description: Al cerrar sesión. Responde 204 también si el token no estaba registrado en la cuenta.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
+      responses:
+        '204': { description: Móvil borrado }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
   /api/v1/cuentas/yo/amigos:
     get:
       tags: [amigos]
@@ -1235,6 +1266,11 @@ components:
       required: [estado]
       properties:
         estado: { type: string, enum: [APROBADA, RECHAZADA] }
+    Dispositivo:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string, pattern: '^Expo(nent)?PushToken\[.+\]$', maxLength: 200, example: 'ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]' }
     CodigoVida:
       type: object
       required: [codigo, caducaEn]

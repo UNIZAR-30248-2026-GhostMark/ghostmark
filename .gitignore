@@ -14,6 +14,7 @@ hs_err_pid*
 # Node / React Native / Expo (mobile/)
 node_modules/
 /mobile/coverage/
+mobile/google-services.json
 .expo/
 dist/
 web-build/
