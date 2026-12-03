@@ -11,9 +11,9 @@ import { CreateGameRulesScreen } from "../screens/CreateGameRulesScreen";
 import { CreateGameMissionsScreen } from "../screens/CreateGameMissionsScreen";
 import { CreateGameZonesScreen } from "../screens/CreateGameZonesScreen";
 import { ReviewAiMissionsScreen } from "../screens/ReviewAiMissionsScreen";
+import { FriendsScreen } from "../screens/FriendsScreen";
 import { GameInvitationScreen } from "../screens/GameInvitationScreen";
 import { InvitationDetailScreen } from "../screens/InvitationDetailScreen";
-import { InvitationInboxScreen } from "../screens/InvitationInboxScreen";
 import { GameCancelledScreen } from "../screens/GameCancelledScreen";
 import { OutOfGameScreen } from "../screens/OutOfGameScreen";
 import { GameNormsScreen } from "../screens/GameNormsScreen";
@@ -130,7 +130,7 @@ export function RootNavigator() {
         <Stack.Screen name="AvailabilityConsent" component={AvailabilityConsentScreen} />
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="Home" component={HomeScreen} />
-        <Stack.Screen name="InvitationInbox" component={InvitationInboxScreen} />
+        <Stack.Screen name="Friends" component={FriendsScreen} />
         <Stack.Screen name="InvitationDetail" component={InvitationDetailScreen} />
         <Stack.Screen name="CreateGameData" component={CreateGameDataScreen} />
         <Stack.Screen name="CreateGameRules" component={CreateGameRulesScreen} />

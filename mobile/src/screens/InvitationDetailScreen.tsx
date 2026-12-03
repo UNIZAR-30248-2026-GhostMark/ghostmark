@@ -8,7 +8,7 @@ import { Screen } from "../components/Screen";
 import { bangers } from "../theme/bangers";
 import { colors } from "../theme/colors";
 import type { RootStackParamList } from "../types/navigation";
-import { dateRange, memberLabel } from "./InvitationInboxScreen";
+import { dateRange, inviterLabel, memberLabel } from "../utils/gameInvitations";
 
 type Props = NativeStackScreenProps<RootStackParamList, "InvitationDetail">;
 
@@ -36,7 +36,7 @@ export function InvitationDetailScreen({ navigation, route }: Props) {
 
   return <Screen padded={false}><View style={styles.screen}><View pointerEvents="none" style={styles.backPanel} /><View style={styles.card}>
     <View style={styles.greenTop} /><Image source={require("../../assets/ghosts/fantasma-saluda.png")} style={styles.ghost} />
-    <View style={styles.content}><Text style={styles.inviter}>{invitation.aliasInvitante ?? "Alguien"} te invita a</Text><Text style={styles.name}>{invitation.nombre.toUpperCase()}</Text><Text style={styles.details}>{dateRange(invitation.inicioEn, invitation.finEn)} · {memberLabel(invitation.numInscritos)}</Text>{error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}<Pressable accessibilityRole="button" disabled={joining} onPress={openNorms} style={({ pressed }) => [styles.join, (pressed || joining) && styles.pressed]}><Text style={styles.joinText}>{joining ? "ABRIENDO…" : "UNIRME"}</Text></Pressable><Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={({ pressed }) => [styles.later, pressed && styles.pressed]}><Text style={styles.laterText}>AHORA NO</Text></Pressable></View>
+    <View style={styles.content}><Text style={styles.inviter}>{inviterLabel(invitation.aliasInvitante)} te invita a</Text><Text style={styles.name}>{invitation.nombre.toUpperCase()}</Text><Text style={styles.details}>{dateRange(invitation.inicioEn, invitation.finEn)} · {memberLabel(invitation.numInscritos)}</Text>{error ? <Text accessibilityLiveRegion="polite" style={styles.error}>{error}</Text> : null}<Pressable accessibilityRole="button" disabled={joining} onPress={openNorms} style={({ pressed }) => [styles.join, (pressed || joining) && styles.pressed]}><Text style={styles.joinText}>{joining ? "ABRIENDO…" : "UNIRME"}</Text></Pressable><Pressable accessibilityRole="button" onPress={() => navigation.goBack()} style={({ pressed }) => [styles.later, pressed && styles.pressed]}><Text style={styles.laterText}>AHORA NO</Text></Pressable></View>
   </View></View></Screen>;
 }
 
