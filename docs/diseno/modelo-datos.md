@@ -136,7 +136,7 @@ stateDiagram-v2
 | `EN_INSCRIPCION` | Inscribirse, revisar el horario propio, editar la configuración (máster), expulsar y arrancar (máster) | 2, 3, 4 |
 | `EN_JUEGO` | Jugar; configuración y horarios congelados | 4 en adelante |
 | `CANCELADA` | Nada: los inscritos la ven cancelada al abrir la app | 4 |
-| `CERRADA` | Ver el resultado y el feed. Con la PBI 14, el Wrapped, y los datos individuales y secretos se borran | 8, 14 |
+| `CERRADA` | Ver el resultado y el Wrapped; los datos individuales y secretos se borran al cerrar (ver «Wrapped y borrado al cerrar») | 8, 14 |
 
 El detalle del arranque, del ciclo de objetivos y de los eventos que se guardan está en «Arranque, ciclo y eventos».
 
@@ -179,7 +179,7 @@ erDiagram
   - Crear (2.2) y editar (2.6) la partida entran antes que esta tabla. La **3.2** crea la inscripción al crear la partida y, en su migración, la de los másteres que juegan en las partidas que ya existan (normas aceptadas en `creada_en`). La **2.6** la crea o la borra al editar «Yo también juego».
 - **Si un jugador borra su cuenta,** en la misma transacción que el borrado de la cuenta:
   - Partida `EN_JUEGO` o `CERRADA` (R11-33): se borran sus filas de `franja_horario_inscripcion` y la inscripción se queda con `cuenta_id` a `null`, porque la cadena, los eventos y el resultado la siguen usando. Desde la PBI 12a, en cada partida `EN_JUEGO` se le aplica además el abandono (R12-68, ver «Abandonar y expulsar»).
-  - Partida sin arrancar (`EN_INSCRIPCION` o `CANCELADA`): se borra su inscripción y, en cascada, su horario en la partida. Los datos de las partidas cerradas se borran con la PBI 14.
+  - Partida sin arrancar (`EN_INSCRIPCION` o `CANCELADA`): se borra su inscripción y, en cascada, su horario en la partida. Los datos de las partidas cerradas se borran al cerrarlas (PBI 14); su inscripción se queda, sin cuenta, para el Wrapped.
   - La clave ajena es `on delete set null`, así que la base de datos no borra la inscripción: lo hace el servicio de borrar la cuenta. Lo añade la 3.2 al borrado de la 1.7.
 - **Eventos:** inscribirse guarda `JUGADOR_INSCRITO` y borrar la inscripción al borrar la cuenta guarda `INSCRIPCION_RETIRADA` con motivo `CUENTA_BORRADA` (tabla de eventos en la tarea 4.1). Los dos llevan solo `inscripcionId`, sin datos de la cuenta, y no se borran: al reproducirlos, la retirada anula la inscripción.
 
@@ -243,7 +243,7 @@ Lista de lo que pasa en cada partida (la crea la tarea 1.1). El estado de la par
 | `datos` | `jsonb` | no nulo; contenido según el tipo |
 | `ocurrido_en` | `timestamptz` | no nulo |
 
-Los eventos no se modifican ni se borran. Con la PBI 14, al cerrar la partida se borrarán todos y quedará solo el resumen; hasta entonces se conservan. Identifican a los jugadores por `inscripcionId`, nunca por la cuenta.
+Los eventos no se modifican ni se borran mientras la partida no se cierra. Al cerrarla se borran todos y queda solo el resumen (PBI 14, ver «Wrapped y borrado al cerrar»). Identifican a los jugadores por `inscripcionId`, nunca por la cuenta.
 
 **Guardar un evento.** Todo evento se guarda en la misma transacción que el cambio que registra, con la fila de su `partida` bloqueada (`select … for update`) y `secuencia = max(secuencia) + 1` de esa partida, calculado dentro de esa transacción. Sin el bloqueo, dos inscripciones a la vez calcularían la misma `secuencia` y la restricción de unicidad rechazaría la segunda con un 500. Cuando una operación guarda eventos en varias partidas (al borrar una cuenta, `INSCRIPCION_RETIRADA` o `PARTIDA_CANCELADA` en cada una), bloquea sus filas en orden de `id` ascendente, para que dos borrados a la vez no se queden esperándose el uno al otro.
 
@@ -387,7 +387,7 @@ En una transacción, con la fila de la partida bloqueada: se calcula el resultad
 ### Después de cerrar
 
 - `PartidaResumen` y `Partida` llevan `resultado` (nulo mientras la partida no está cerrada), con el tipo, los alias de los ganadores y sus eliminaciones. Con él, la app enseña la pantalla de fin a todos y la partida sale como terminada en Inicio.
-- La carta y el código de vida responden `PARTIDA_NO_EN_JUEGO`, y no se puede eliminar. El feed se sigue viendo.
+- La carta y el código de vida responden `PARTIDA_NO_EN_JUEGO`, y no se puede eliminar. Desde la PBI 14 el resultado sale de `resumen_partida`, porque los eventos se borran al cerrar, y el feed y la lista de inscritos responden `PARTIDA_NO_EN_JUEGO` (R12-82).
 
 ### Quién puede hacer qué
 
@@ -795,7 +795,7 @@ Operación del servidor `salir(partida, inscripcion, motivo, ahora)`, con `motiv
 
 - **Feed:** una entrada `ABANDONO` o `EXPULSION` con el alias de quien se va (nulo con `CUENTA_BORRADA`, «cuenta eliminada») y la hora, sin motivo. Sale de los eventos `JUGADOR_ABANDONA` y `JUGADOR_EXPULSADO`.
 - **Lista de jugadores:** `Inscrito.estado` es `ABANDONADO` o `EXPULSADO`, visible para todos.
-- **`PartidaResumen.miEstado`:** el estado de quien llama en la partida (`VIVO`, `ELIMINADO`, `ABANDONADO`, `EXPULSADO`); nulo si no juega o la partida no ha arrancado. Con él, Inicio pone la partida en el grupo de terminadas con «Has abandonado» o «Te han expulsado», y al tocarla se abre una pantalla que lo explica, sin carta ni feed. Al cerrarse la partida ve el resultado como todos (y el Wrapped con la PBI 14).
+- **`PartidaResumen.miEstado`:** el estado de quien llama en la partida (`VIVO`, `ELIMINADO`, `ABANDONADO`, `EXPULSADO`); nulo si no juega o la partida no ha arrancado. Con él, Inicio pone la partida en el grupo de terminadas con «Has abandonado» o «Te han expulsado», y al tocarla se abre una pantalla que lo explica, sin carta ni feed. Al cerrarse la partida ve el resultado y su Wrapped como todos; desde el cierre, `miEstado` sale de `wrapped_jugador.estado_final`.
 - **Qué ya no puede hacer:** la carta, el código de vida, eliminar, el feed, abrir, responder y ver disputas responden 409 `JUGADOR_FUERA` (§13). Solo ve la partida en sus listas y puede reportar.
 
 ### `reporte` (12b)
@@ -815,7 +815,7 @@ Operación del servidor `salir(partida, inscripcion, motivo, ahora)`, con `motiv
 - Migración (12a.1): `V202611291800__abandono_reporte.sql`, que además amplía los `check` de `jugador_partida.estado` y `disputa.resuelta_por` y añade `jugador_partida.salida_en`.
 - Un reporte no cambia el estado de la partida, así que no es un evento ni sale en el feed. Reportar la propia misión no la cambia (R12-76).
 - **Borrar la cuenta:** el reporte no tiene datos de la persona; se queda con las inscripciones, que en `EN_JUEGO` siguen con `cuenta_id` a `null`, y los alias salen como «cuenta eliminada». El test de borrado de cuenta lo comprueba (12b.1).
-- Qué pasa con los reportes al cerrar la partida lo decide la 14.1, con el resto del borrado.
+- **Al cerrar la partida** se borran, salvo los de misiones de la biblioteca, que pasan a `reporte_biblioteca` sin autor ni partida (R12-84, ver «Wrapped y borrado al cerrar»).
 
 ### Reportar (12b)
 
@@ -861,3 +861,128 @@ Al reconstruir el estado, `jugador_partida` tiene que coincidir con el efecto de
 - **12b.1 (servidor):** `reporte`, reportar, ver los reportes, marcarlos vistos, `reportesSinVer` y el test de borrado de cuenta.
 - **12b.2 (app):** «Reportar» en Partida («Mi misión» o «Un jugador», con texto), el contador «Reportes» y la lista del máster.
 - **12b.3 (tests de aceptación):** los dos criterios.
+
+## Wrapped y borrado al cerrar (PBI 14, #14)
+
+Al cerrar la partida, cada jugador recibe su Wrapped y se borra todo lo individual y secreto: objetivos, misiones, códigos, eventos y lo demás que no es el resumen (§14 de la Descripción, R12-83). Como el Wrapped se calcula con los eventos, se calcula en la misma transacción que el cierre y justo antes de borrarlos.
+
+```mermaid
+erDiagram
+    partida ||--o| resumen_partida : "resumen"
+    partida ||--o{ wrapped_jugador : "wrapped de cada jugador"
+    inscripcion ||--o| wrapped_jugador : "jugador"
+    mision ||--o{ reporte_biblioteca : "reportes que se conservan"
+    resumen_partida {
+        uuid partida_id PK, FK
+        varchar resultado "SUPERVIVIENTE, GANADOR, EMPATE"
+        varchar motivo "ULTIMO_SUPERVIVIENTE, FECHA_FIN, MASTER"
+        jsonb ganadores "inscripcionId y eliminaciones"
+        timestamptz cerrada_en
+        jsonb cifras "agregadas de la partida"
+        jsonb historias "más rápida, más difícil, dato curioso"
+        jsonb clasificacion "puesto y eliminaciones de cada jugador"
+    }
+    wrapped_jugador {
+        uuid inscripcion_id PK, FK
+        uuid partida_id FK
+        smallint puesto
+        smallint eliminaciones
+        varchar estado_final "VIVO, ELIMINADO, ABANDONADO, EXPULSADO"
+        integer segundos_vivo
+        jsonb misiones "textos, en orden"
+    }
+    reporte_biblioteca {
+        uuid id PK
+        uuid mision_id FK
+        varchar texto "1-280"
+        timestamptz creado_en
+    }
+```
+
+### Qué se calcula (R12-79 a R12-81)
+
+Todo sale de los eventos de la partida. Solo cuentan las eliminaciones que no están en ningún `ELIMINACION_ANULADA`. Los jugadores se identifican por `inscripcionId` y los alias se leen al pedir el Wrapped: si alguien borra su cuenta después, sale como «cuenta eliminada».
+
+| Dato | Cómo se calcula | Historia |
+|--|--|--|
+| Resultado | El de `PARTIDA_CERRADA`: tipo, motivo, ganadores y sus eliminaciones | `i-w1` |
+| Eliminación más rápida | Para cada eliminación, el tiempo entre que el cazador recibió a esa víctima como objetivo (`CICLO_FORMADO`, una herencia de `JUGADOR_ELIMINADO`, `JUGADOR_ABANDONA` o `JUGADOR_EXPULSADO`, o el ciclo nuevo de `ELIMINACION_ANULADA`) y la eliminación; la menor, con cazador, víctima y segundos. A igualdad, la primera. Nula sin eliminaciones | `i-w2` |
+| Misión más difícil | Entre las misiones que nadie cumplió (ninguna eliminación con ese `misionId`), la que se repartió más veces (`MISIONES_REPARTIDAS`, herencias y sustituciones de `ELIMINACION_ANULADA`); a igualdad, la que más tiempo estuvo repartida. Con su texto y las veces. Nula si se cumplieron todas | `i-w3` |
+| Dato curioso | La franja de 2 horas en punto (hora de España) con más eliminaciones y su porcentaje sobre el total, por ejemplo «60 %, entre las 13:00 y las 15:00». A igualdad, la primera del día. Nulo con menos de 2 eliminaciones | `i-w4` |
+| Clasificación | Puesto 1 para el ganador o los empatados; después, los que siguieron en la partida (vivos o eliminados) por eliminaciones y, a igualdad, por tiempo vivo; detrás, abandonados y expulsados con el mismo orden. Empates con el mismo puesto (1, 2, 2, 4) | `i-w5`, `i-w6` |
+| Tus cifras | Puesto y de cuántos, eliminaciones, estado final, tiempo vivo (del arranque a su eliminación, su salida o el cierre) y los textos de las misiones que tuvo, en orden | `i-w5` |
+| Cifras de la partida | Jugadores, duración (del arranque al cierre), eliminaciones, anulaciones, abandonos, expulsiones, misiones repartidas y misiones cumplidas. No se enseñan en el L1: son el resumen agregado que se conserva (§14) para las estadísticas de la PBI 25 | — |
+
+La tarjeta para compartir (`i-w6`) lleva el nombre de la partida y los tres primeros de la clasificación con su alias y sus eliminaciones; nunca objetivos, misiones ni códigos (criterio 2). La genera la app como imagen.
+
+### `resumen_partida`
+
+| Columna | Tipo | Restricciones | Regla de producto |
+|--|--|--|--|
+| `partida_id` | `uuid` | clave primaria; clave ajena a `partida`, `on delete cascade` | Una por partida cerrada |
+| `resultado` | `varchar(20)` | no nulo; `check (resultado in ('SUPERVIVIENTE', 'GANADOR', 'EMPATE'))` | Sustituye al evento `PARTIDA_CERRADA`, que se borra |
+| `motivo` | `varchar(30)` | no nulo; `check (motivo in ('ULTIMO_SUPERVIVIENTE', 'FECHA_FIN', 'MASTER'))` | |
+| `ganadores` | `jsonb` | no nulo | `[{inscripcionId, eliminaciones}]` |
+| `cerrada_en` | `timestamptz` | no nulo | |
+| `cifras` | `jsonb` | no nulo | `{numJugadores, duracionSegundos, eliminaciones, anulaciones, abandonos, expulsiones, misionesRepartidas, misionesCumplidas}` |
+| `historias` | `jsonb` | no nulo | `{masRapida: {cazadorId, victimaId, segundos} \| null, misionMasDificil: {texto, veces} \| null, datoCurioso: {desde, hasta, porcentaje} \| null}`. La misión se guarda como texto, porque las de IA se borran |
+| `clasificacion` | `jsonb` | no nulo | `[{inscripcionId, puesto, eliminaciones}]`, en orden |
+
+### `wrapped_jugador`
+
+| Columna | Tipo | Restricciones | Regla de producto |
+|--|--|--|--|
+| `inscripcion_id` | `uuid` | clave primaria; clave ajena a `inscripcion`, `on delete cascade` | Uno por jugador de la partida, también abandonados y expulsados (R12-70) |
+| `partida_id` | `uuid` | clave ajena a `partida`, `on delete cascade`; índice | |
+| `puesto` | `smallint` | no nulo; mayor que 0 | |
+| `eliminaciones` | `smallint` | no nulo; por defecto 0 | Las válidas, sin las anuladas |
+| `estado_final` | `varchar(20)` | no nulo; mismos valores que `jugador_partida.estado` | Para `miEstado` tras el cierre |
+| `segundos_vivo` | `integer` | no nulo | Del arranque a su eliminación, su salida o el cierre |
+| `misiones` | `jsonb` | no nulo | Textos de sus misiones, en orden (R12-81). Solo los ve él |
+
+### `reporte_biblioteca`
+
+Los reportes de misiones de la biblioteca que se conservan al cerrar, para que el equipo de Ghostmark los revise fuera de la app (R12-55, R12-84): sin autor ni partida.
+
+| Columna | Tipo | Restricciones |
+|--|--|--|
+| `id` | `uuid` | clave primaria (la del reporte) |
+| `mision_id` | `uuid` | no nulo; clave ajena a `mision` (siempre de la biblioteca); índice |
+| `texto` | `varchar(280)` | no nulo |
+| `creado_en` | `timestamptz` | no nulo |
+
+### Resumir y borrar
+
+Operación del servidor `resumir(partida, ahora)`, en la misma transacción que el cierre y después de guardar `PARTIDA_CERRADA`, con la fila de la partida ya bloqueada:
+
+1. Calcula todo lo de la tabla de arriba y guarda `resumen_partida` y una fila de `wrapped_jugador` por cada jugador que llegó al arranque.
+2. Copia a `reporte_biblioteca` los reportes `MISION` cuya misión es de la biblioteca (`mision.partida_id` nulo).
+3. Borra, en este orden, todo lo de la partida: `reporte`, `disputa`, `codigo_emitido`, `jugador_partida`, `evento`, `zona_segura`, `franja_horario_inscripcion` de sus inscripciones y las misiones de IA de la partida (`mision.partida_id`).
+4. Se conservan `partida`, `inscripcion` (quién jugó, para Inicio y para abrir su Wrapped), `resumen_partida` y `wrapped_jugador`. Las cuentas no se tocan.
+
+Si el cálculo falla, la transacción entera se deshace y la partida sigue `EN_JUEGO`: la tarea programada del cierre lo vuelve a intentar al minuto siguiente.
+
+El test de reconstruir el estado (4.6) solo vale para partidas sin cerrar: las cerradas ya no tienen eventos.
+
+**Partidas ya cerradas (R12-85):** la tarea programada del cierre revisa además, cada minuto, las partidas `CERRADA` sin `resumen_partida` y les aplica `resumir`. Así, al desplegar la 14.2, las partidas que se cerraron antes se resumen y se borran como si se cerraran entonces, y si una falla se reintenta.
+
+**Borrar la cuenta:** las inscripciones de partidas `CERRADA` se quedan con `cuenta_id` a `null`, como ya pasaba; el Wrapped de los demás enseña su alias como «cuenta eliminada».
+
+### Ver el Wrapped (R12-82, R12-86)
+
+- `GET /partidas/{id}/wrapped` con la partida `CERRADA`: el resultado, las tres historias, la clasificación (los tres primeros para la tarjeta y el puesto de quien llama) y `misCifras`. Lo pide cualquier jugador de la partida, también abandonados y expulsados, y el máster; al máster que no juega le llega con `misCifras` nulo. Con la partida sin cerrar, 409 `PARTIDA_NO_CERRADA`; a otra cuenta, 404.
+- `ResultadoPartida` en `PartidaResumen` y `Partida` sale de `resumen_partida`.
+- **En la app:** al abrir una partida cerrada se ve la pantalla de fin (`i-fin`) con «Ver tu Wrapped», y desde ahí las historias `i-w1` a `i-w6`, tantas veces como se quiera. Una historia sin datos se salta. El feed y la lista de jugadores ya no están.
+
+### Quién puede hacer qué
+
+| Operación | Jugador (cualquier estado) | Máster que juega | Máster que no juega | Otra cuenta |
+|--|--|--|--|--|
+| Ver el Wrapped | Sí, con sus cifras | Sí, con sus cifras | Sí, sin `misCifras` | No (404) |
+| Feed e inscritos de una partida cerrada | No (`PARTIDA_NO_EN_JUEGO`) | No (`PARTIDA_NO_EN_JUEGO`) | No (`PARTIDA_NO_EN_JUEGO`) | No (404) |
+
+### Quién hace qué
+
+- **14.2 (servidor):** `resumir` (pasos 1-4) en el cierre, las partidas ya cerradas en la tarea programada, `GET /partidas/{id}/wrapped`, el resultado desde `resumen_partida`, feed e inscritos con la partida cerrada, y los tests del contenido del Wrapped y del borrado (criterio 3).
+- **14.3 (app):** «Ver tu Wrapped» en la pantalla de fin, las historias `i-w1` a `i-w6` que avanzan con un toque, la lista de misiones de «Tus cifras» y la tarjeta compartida como imagen con el menú del móvil (necesita el APK 0.5.0).
+- **14.4 (tests de aceptación):** los tres criterios; en el 2, que la imagen solo lleva alias.
