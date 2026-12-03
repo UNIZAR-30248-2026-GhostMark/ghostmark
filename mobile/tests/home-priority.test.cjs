@@ -1,15 +1,9 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test } = require('@jest/globals');
 
 function loadHome() {
-  const source = fs.readFileSync(path.join(__dirname, '../src/screens/HomeScreen.tsx'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/screens/HomeScreen.tsx', (id) => {
     if (id === '@expo/vector-icons') return { Ionicons: 'Ionicons' };
     if (id === '@react-navigation/native') return { useIsFocused: () => true };
     if (id === 'react-native-svg') return { __esModule: true, default: 'Svg', Line: 'Line' };
@@ -23,8 +17,7 @@ function loadHome() {
     if (id === '../utils/gameResult') return { resultSentence: () => '' };
     if (id === '../utils/serverWakeup') return { serverWakeupMessage: '', useServerWakeupNotice: () => false };
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const { selectHomeGames } = loadHome();

@@ -1,24 +1,17 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test, afterEach, mock } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test, afterEach, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('/theme/bangers')) return { bangers: (fontSize) => ({ fontFamily: 'Bangers', fontSize, paddingRight: Math.ceil(fontSize * 0.18) }) };
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 const client = load('api/client.ts');
 const api = load('api/inscription.ts', { './client': client });
@@ -43,7 +36,7 @@ const focus = { value: true };
 const code = 'ABCDEFGH';
 const game = { nombre: 'Partida EINA', estado: 'EN_INSCRIPCION', inicioEn: '2026-11-01T10:00:00Z', finEn: '2026-11-02T10:00:00Z', aliasMaster: 'ana', numInscritos: 1 };
 let tree;
-afterEach(async () => { if (tree) await act(async () => tree.unmount()); tree = undefined; focus.value = true; mock.timers.reset(); });
+afterEach(async () => { if (tree) await act(async () => tree.unmount()); tree = undefined; focus.value = true; jest.useRealTimers(); });
 async function mount(component, props) { await act(async () => { tree = create(React.createElement(component, props)); }); }
 const shown = () => JSON.stringify(tree.toJSON());
 const button = (label) => tree.root.findAll((node) => (node.type === 'PrimaryButton' && node.props.children === label)
@@ -214,16 +207,16 @@ test('arrancar ya abre la partida iniciada y avisa si faltan jugadores', async (
 
 test('la cuenta atrás de la sala va en segundos, centrada, y corre cada segundo', async () => {
   const start = Date.parse(game.inicioEn);
-  mock.timers.enable({ apis: ['setInterval', 'Date'], now: start - ((((1 * 24 + 23) * 60 + 58) * 60 + 12) * 1000) });
+  jest.useFakeTimers({ now: start - ((((1 * 24 + 23) * 60 + 58) * 60 + 12) * 1000) });
   await mount(waitingRoom([{ id: 'i1', alias: 'ana', esMaster: false }]), { navigation: {}, route: { params: { gameId: 'p1', game } } });
   const countdown = () => tree.root.findAll((node) => node.type === 'Text' && /\bS$/.test(String(node.props.children)))[0];
   assert.equal(countdown().props.children, '1 D 23 H 58 MIN 12 S');
   assert.equal(countdown().props.numberOfLines, 1);
   assert.ok(countdown().props.style.some((style) => style.textAlign === 'center'));
-  await act(async () => mock.timers.tick(1000));
+  await act(async () => jest.advanceTimersByTime(1000));
   assert.equal(countdown().props.children, '1 D 23 H 58 MIN 11 S');
-  await act(async () => mock.timers.setTime(start + 5000));
-  await act(async () => mock.timers.tick(1000));
+  await act(async () => jest.setSystemTime(start + 5000));
+  await act(async () => jest.advanceTimersByTime(1000));
   assert.equal(countdown().props.children, '0 D 00 H 00 MIN 00 S');
 });
 
@@ -233,7 +226,7 @@ test('con menos de 3 inscritos «Arrancar ya» está desactivado', async () => {
 });
 
 test('la sala pasa a «Partida cancelada» si cancelan la partida con el inscrito dentro', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  jest.useFakeTimers();
   let estado = 'EN_INSCRIPCION';
   let destination;
   const WaitingRoomScreen = load('screens/WaitingRoomScreen.tsx', { ...common,
@@ -243,13 +236,13 @@ test('la sala pasa a «Partida cancelada» si cancelan la partida con el inscrit
   await mount(WaitingRoomScreen, { navigation: { replace: (...args) => { destination = args; } }, route: { params: { gameId: 'p1', game } } });
   assert.equal(destination, undefined);
   estado = 'CANCELADA';
-  await act(async () => mock.timers.tick(10_000));
+  await act(async () => jest.advanceTimersByTime(10_000));
   assert.equal(destination[0], 'GameCancelled');
   assert.equal(destination[1].game.motivoCancelacion, 'POCOS_JUGADORES');
 });
 
 test('la sala se recarga cada 10 s y abre la partida cuando arranca', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  jest.useFakeTimers();
   let estado = 'EN_INSCRIPCION';
   let loads = 0;
   let destination;
@@ -259,16 +252,16 @@ test('la sala se recarga cada 10 s y abre la partida cuando arranca', async () =
   }).WaitingRoomScreen;
   await mount(WaitingRoomScreen, { navigation: { reset: (state) => { destination = state; } }, route: { params: { gameId: 'p1', game } } });
   assert.equal(loads, 1);
-  await act(async () => mock.timers.tick(9_999));
+  await act(async () => jest.advanceTimersByTime(9_999));
   assert.equal(loads, 1);
   estado = 'EN_JUEGO';
-  await act(async () => mock.timers.tick(1));
+  await act(async () => jest.advanceTimersByTime(1));
   assert.equal(loads, 2);
   assert.deepEqual(destination.routes.map((route) => route.name), ['Home', 'GameStarted']);
 });
 
 test('sin el foco la sala no se recarga', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  jest.useFakeTimers();
   focus.value = false;
   let loads = 0;
   const WaitingRoomScreen = load('screens/WaitingRoomScreen.tsx', { ...common,
@@ -276,7 +269,7 @@ test('sin el foco la sala no se recarga', async () => {
     '../api/game': { getMyGames: async () => [{ id: 'p1', ...game, soyMaster: false, motivoCancelacion: null }], startGame: async () => undefined },
   }).WaitingRoomScreen;
   await mount(WaitingRoomScreen, { navigation: {}, route: { params: { gameId: 'p1', game } } });
-  await act(async () => mock.timers.tick(30_000));
+  await act(async () => jest.advanceTimersByTime(30_000));
   assert.equal(loads, 0);
 });
 

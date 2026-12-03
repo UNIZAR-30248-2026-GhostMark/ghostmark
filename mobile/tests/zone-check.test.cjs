@@ -1,26 +1,19 @@
-/* global __dirname */
 // 10b.2: la zona se comprueba al meter el código. Cálculo puro, medición y pantalla «Eliminar».
 // Los assert comparan solo booleanos, números y textos: nunca nodos del árbol.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { afterEach, mock, test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { afterEach, jest, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const zoneCheck = load('utils/zoneCheck.ts');
@@ -81,7 +74,7 @@ function location(position) {
   return { ...module, asked };
 }
 
-afterEach(() => mock.timers.reset());
+afterEach(() => jest.useRealTimers());
 
 test('sin zonas no se pide la posición; sin poder cargarlas, no concluyente (R12-19, R12-37)', async () => {
   const { measureZone, asked } = location({ coords: { latitude: EINA.lat, longitude: EINA.lon, accuracy: 5 } });
@@ -99,11 +92,11 @@ test('con zonas pide la posición una vez y solo devuelve el resultado', async (
 });
 
 test('sin posición en 10 s o si falla, no concluyente (R12-18)', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+  jest.useFakeTimers();
   const { measureZone, LOCATION_TIMEOUT_MS } = location(() => new Promise(() => {}));
   assert.equal(LOCATION_TIMEOUT_MS, 10_000);
   const pending = measureZone([biblioteca]);
-  mock.timers.tick(10_000);
+  jest.advanceTimersByTime(10_000);
   // Si no responde justo a los 10 s, gana «SIN_RESPUESTA» en lugar de quedarse esperando.
   assert.equal(await Promise.race([pending, new Promise((resolve) => setImmediate(() => resolve('SIN_RESPUESTA')))]), 'NO_CONCLUYENTE');
   const failing = location(() => Promise.reject(new Error('sin GPS')));

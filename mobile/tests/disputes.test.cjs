@@ -1,26 +1,19 @@
-/* global __dirname */
 // 11a.4: abrir, responder y arbitrar una disputa, bloqueo de «Eliminar», contador y último vivo.
 // Los assert comparan solo booleanos, números y textos: nunca nodos del árbol.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { afterEach, mock, test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { afterEach, jest, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 class ApiError extends Error { constructor(message, status = 400, code) { super(message); this.status = status; this.code = code; } }
@@ -50,7 +43,7 @@ const common = {
 };
 
 let tree;
-afterEach(async () => { if (tree) await act(async () => tree.unmount()); tree = undefined; mock.timers.reset(); });
+afterEach(async () => { if (tree) await act(async () => tree.unmount()); tree = undefined; jest.useRealTimers(); });
 const mount = async (component, props) => act(async () => { tree = create(React.createElement(component, props)); });
 const textOf = (node) => [node.props.children].flat().join('');
 const texts = () => tree.root.findAllByType('Text').map(textOf).join(' | ');
@@ -218,14 +211,14 @@ test('Atrás tras abrir una disputa reinicia una sola vez hacia la carta (#338)'
 // ---------- CaughtScreen y OpenDisputeScreen ----------
 
 test('la víctima abre la disputa desde «Te han cazado» solo dentro de los 10 minutos', async () => {
-  mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.parse('2026-11-17T17:00:00Z') });
+  jest.useFakeTimers({ now: Date.parse('2026-11-17T17:00:00Z') });
   const { CaughtScreen } = load('screens/CaughtScreen.tsx', common);
   const navigation = navigationMock();
   await mount(CaughtScreen, { navigation, route: { params: { gameId: 'p1', disputarHasta: '2026-11-17T17:09:30Z' } } });
   assert.equal(hasText('9:30'), true);
   await act(async () => buttonWith('ABRIR DISPUTA').props.onPress());
   assert.deepEqual(navigation.destinations, [['OpenDispute', { gameId: 'p1', returnToCard: 'ESPECTADOR' }]]);
-  await act(async () => mock.timers.tick(570_000));
+  await act(async () => jest.advanceTimersByTime(570_000));
   assert.equal(buttonWith('ABRIR DISPUTA'), undefined, 'vencido el plazo ya no se ofrece');
 });
 
@@ -288,7 +281,7 @@ test('sin bloqueo, «No me enseña el código» abre la disputa por negativa (R1
 // ---------- MissionCardScreen: único vivo ----------
 
 test('el único vivo espera el plazo de disputa y pasa al fin cuando la partida se cierra', async () => {
-  mock.timers.enable({ apis: ['setInterval'] });
+  jest.useFakeTimers();
   let calls = 0;
   const closed = { id: 'p1', estado: 'CERRADA' };
   const { MissionCardScreen } = load('screens/MissionCardScreen.tsx', { ...common,
@@ -307,12 +300,12 @@ test('el único vivo espera el plazo de disputa y pasa al fin cuando la partida 
   assert.equal(hasText('ESPERANDO EL PLAZO DE DISPUTA'), true);
   assert.equal(buttonWith('ELIMINAR'), undefined);
   assert.equal(calls, 1);
-  await act(async () => mock.timers.tick(59_000));
+  await act(async () => jest.advanceTimersByTime(59_000));
   assert.equal(calls, 1);
-  await act(async () => mock.timers.tick(1_000));
+  await act(async () => jest.advanceTimersByTime(1_000));
   await flush();
   assert.equal(calls, 2);
-  await act(async () => mock.timers.tick(60_000));
+  await act(async () => jest.advanceTimersByTime(60_000));
   await flush();
   assert.deepEqual(navigation.destinations.at(-1), ['replace', 'GameEnded', { game: closed }]);
 });

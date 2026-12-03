@@ -1,26 +1,19 @@
-/* global __dirname */
 // 7a.5: «Te han cazado», carta del espectador y del último vivo, giro tras el acierto y feed.
 // Los assert comparan solo booleanos, números y textos: nunca nodos del árbol.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { afterEach, mock, test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { afterEach, jest, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 class ApiError extends Error { constructor(message, status = 400, code) { super(message); this.status = status; this.code = code; } }
@@ -218,7 +211,7 @@ test('el espectador también llega al feed desde su carta', async () => {
 const flipValue = () => tree.root.findAllByType('AnimatedView')[1].props.style[1].opacity.value;
 
 test('tras el acierto, la carta recargada enseña lo heredado, gira sola una vez y vuelve boca abajo (UI11)', async () => {
-  mock.timers.enable({ apis: ['setTimeout'] });
+  jest.useFakeTimers();
   try {
     let current = { estado: 'VIVO', aliasObjetivo: 'Marta', mision: 'Saluda', eliminaciones: 1 };
     const { MissionCardScreen } = missionCard(() => current);
@@ -228,15 +221,15 @@ test('tras el acierto, la carta recargada enseña lo heredado, gira sola una vez
     assert.equal(flipValue(), 1);
     const shown = JSON.stringify(tree.toJSON());
     assert.equal(shown.includes('MARTA') && shown.includes('SALUDA'), true, 'la carta enseña el objetivo y la misión heredados');
-    await act(async () => mock.timers.tick(1599));
+    await act(async () => jest.advanceTimersByTime(1599));
     assert.equal(flipValue(), 1);
-    await act(async () => mock.timers.tick(1));
+    await act(async () => jest.advanceTimersByTime(1));
     assert.equal(flipValue(), 0);
     current = { ...current, aliasObjetivo: 'Inés' };
     await act(async () => tree.update(React.createElement(MissionCardScreen, { navigation, route: { params: { gameId: 'p1', revealOnce: false } } })));
     assert.equal(flipValue(), 0);
   } finally {
-    mock.timers.reset();
+    jest.useRealTimers();
   }
 });
 

@@ -1,7 +1,7 @@
 name: ci-mobile
 on:
   pull_request:
-  push: {branches: [main], paths: ["mobile/**"]}
+  push: {branches: [main], paths: ["mobile/**", ".github/workflows/ci-mobile.yml"]}
 jobs:
   ci-mobile:
     runs-on: ubuntu-latest
@@ -11,6 +11,33 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json}
       - run: npm ci
+        id: install
       - run: npm run typecheck
       - run: npm run lint
-      - run: npm test
+      - name: Ejecutar tests y medir cobertura
+        id: tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: npm run test:coverage
+      - name: Publicar cobertura móvil en el resumen
+        if: ${{ !cancelled() }}
+        env:
+          TEST_OUTCOME: ${{ steps.tests.outcome }}
+        run: |
+          node <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          const { existsSync, readFileSync } = require('node:fs');
+
+          console.log('### Cobertura de la app móvil (Jest)\n');
+          const report = 'coverage/coverage-summary.json';
+          if (!existsSync(report)) {
+            console.log('Cobertura no disponible en esta ejecución.');
+            if (process.env.TEST_OUTCOME === 'success') process.exitCode = 1;
+          } else {
+            // Usar el total de líneas del informe, que incluye los archivos sin tests.
+            const { total: { lines } } = JSON.parse(readFileSync(report, 'utf8'));
+            const percentage = lines.pct.toFixed(2).replace('.', ',');
+            console.log(`**Líneas cubiertas: ${percentage} %** (${lines.covered}/${lines.total})`);
+            if (process.env.TEST_OUTCOME !== 'success') {
+              console.log('\nLa suite falló. La cifra corresponde a una ejecución incompleta.');
+            }
+          }
+          NODE

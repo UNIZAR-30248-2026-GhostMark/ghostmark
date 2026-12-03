@@ -1,24 +1,17 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { test, afterEach, mock } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test, afterEach, jest } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('/theme/bangers')) return { bangers: (fontSize) => ({ fontFamily: 'Bangers', fontSize, paddingRight: Math.ceil(fontSize * 0.18) }) };
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 class AnimatedValue {
@@ -151,7 +144,7 @@ test('la carta dormida dice que estás en clase si el horario es del cazador', a
 
 test('la carta se vuelve a pedir en el siguiente en punto o y media y se duerme si el objetivo entra en clase', async () => {
   // Martes 17 nov, 17:59:30 en Madrid; Pablo entra en clase a las 18:00.
-  mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.parse('2026-11-17T16:59:30Z') });
+  jest.useFakeTimers({ now: Date.parse('2026-11-17T16:59:30Z') });
   try {
     let calls = 0;
     const base = { estado: 'VIVO', aliasObjetivo: 'Pablo', mision: 'Di compilador', eliminaciones: 0, intentosRestantes: 3, bloqueadoHasta: null };
@@ -162,9 +155,9 @@ test('la carta se vuelve a pedir en el siguiente en punto o y media y se duerme 
     await mount(MissionCardScreen, { route: { params: { gameId: 'partida-propia' } } });
     assert.equal(calls, 1);
     assert.equal(JSON.stringify(tree.toJSON()).includes('está en clase'), false);
-    await act(async () => mock.timers.tick(31_999));
+    await act(async () => jest.advanceTimersByTime(31_999));
     assert.equal(calls, 1, 'no se pide antes de las 18:00:02');
-    await act(async () => mock.timers.tick(1));
+    await act(async () => jest.advanceTimersByTime(1));
     assert.equal(calls, 2, 'se pide a las 18:00:02');
     const shown = JSON.stringify(tree.toJSON());
     assert.equal(shown.includes('Pablo está en clase'), true);
@@ -172,6 +165,6 @@ test('la carta se vuelve a pedir en el siguiente en punto o y media y se duerme 
   } finally {
     if (tree) await act(async () => tree.unmount());
     tree = undefined;
-    mock.timers.reset();
+    jest.useRealTimers();
   }
 });

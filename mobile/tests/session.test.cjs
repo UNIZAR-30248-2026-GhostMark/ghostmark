@@ -1,8 +1,6 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { test, expect } = require('@jest/globals');
 
 const storage = new Map();
 const secureStore = {
@@ -11,11 +9,7 @@ const secureStore = {
   deleteItemAsync: async (key) => { storage.delete(key); },
 };
 function loadModule(name, imports) {
-  const source = fs.readFileSync(path.join(__dirname, '../src/api', name + '.ts'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)((id) => imports[id], module, module.exports);
-  return module.exports;
+  return loadSource('src/api/' + name + '.ts', (id) => imports[id]);
 }
 const client = loadModule('client', {});
 const auth = loadModule('auth', { './client': client, 'expo-secure-store': secureStore });
@@ -42,10 +36,10 @@ global.fetch = async (url, options) => {
   return new Response(null, { status: 401 });
 };
 
-async function main() {
+test('la sesión refresca una sola vez, conserva los consentimientos y cierra el acceso', async () => {
   await auth.saveSession(session('expired', 'old-refresh', past));
   const results = await Promise.all([client.request('/private'), client.request('/private')]);
-  assert.deepEqual(results, [{ ok: true }, { ok: true }]);
+  expect(results).toEqual([{ ok: true }, { ok: true }]);
   assert.equal(refreshes, 1, 'concurrent requests share one refresh');
   assert.equal(storage.get('ghostmark_refresh_token'), 'new-refresh');
   assert.equal(auth.nextAccountScreen(), 'Home');
@@ -60,6 +54,4 @@ async function main() {
   await assert.rejects(client.request('/private'), (error) => error.status === 403);
   assert.equal(refreshes, 1, 'a genuine 403 does not trigger a refresh');
   await auth.clearSession();
-  console.log('Session tests passed');
-}
-main().catch((error) => { console.error(error); process.exitCode = 1; });
+});

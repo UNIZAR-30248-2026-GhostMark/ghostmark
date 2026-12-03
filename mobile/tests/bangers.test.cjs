@@ -1,9 +1,9 @@
 /* global __dirname */
 const assert = require('node:assert/strict');
+const { loadSource } = require('./load-source.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
-const { test } = require('node:test');
-const ts = require('typescript');
+const { test } = require('@jest/globals');
 
 function sourceFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -23,12 +23,9 @@ test('todos los estilos Bangers usan el helper compartido', () => {
 });
 
 test('el helper Bangers reserva altura vertical en Android', () => {
-  const source = fs.readFileSync(path.join(__dirname, '../src/theme/bangers.ts'), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
-  const module = { exports: {} };
-  new Function('module', 'exports', code)(module, module.exports);
-  assert.deepEqual(module.exports.bangers(20), { fontFamily: 'Bangers', fontSize: 20, includeFontPadding: true, lineHeight: 25 });
-  assert.deepEqual(module.exports.bangers(40), { fontFamily: 'Bangers', fontSize: 40, includeFontPadding: true, lineHeight: 49 });
+  const { bangers } = loadSource('src/theme/bangers.ts', require);
+  assert.deepEqual(bangers(20), { fontFamily: 'Bangers', fontSize: 20, includeFontPadding: true, lineHeight: 25 });
+  assert.deepEqual(bangers(40), { fontFamily: 'Bangers', fontSize: 40, includeFontPadding: true, lineHeight: 49 });
 });
 
 test('los textos Bangers de botones y pestañas no quedan ajustados a su contenido', () => {

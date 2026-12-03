@@ -1,26 +1,19 @@
-/* global __dirname */
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const { mock, test } = require('node:test');
-const ts = require('typescript');
+const { loadSource } = require('./load-source.cjs');
+const { jest, test } = require('@jest/globals');
 const React = require('react');
 const { act, create } = require('react-test-renderer');
 
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 function load(file, imports = {}) {
-  const source = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
-  const module = { exports: {} };
   // «Eliminar» pide las zonas desde la 10b.2: los tests de antes juegan en una partida sin zonas.
   if (imports['../api/game'] && !imports['../api/game'].getSafeZones) imports = { ...imports, '../api/game': { ...imports['../api/game'], getSafeZones: async () => ({ zonas: [] }) } };
-  new Function('require', 'module', 'exports', code)((id) => {
+  return loadSource('src/' + file, (id) => {
     if (id in imports) return imports[id];
     if (id.endsWith('.png')) return 1;
     return require(id);
-  }, module, module.exports);
-  return module.exports;
+  });
 }
 
 const native = {
@@ -98,7 +91,7 @@ test('Mi código pasa a «Te han cazado» con el plazo de disputa si el servidor
 });
 
 test('Mi código detecta una eliminación mientras está abierto, sin pedir códigos nuevos', async () => {
-  mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.parse('2026-11-05T17:30:00Z') });
+  jest.useFakeTimers({ now: Date.parse('2026-11-05T17:30:00Z') });
   const destinations = [];
   let codeCalls = 0;
   let cardCalls = 0;
@@ -112,15 +105,15 @@ test('Mi código detecta una eliminación mientras está abierto, sin pedir cód
   let tree;
   try {
     await act(async () => { tree = create(React.createElement(LifeCodeScreen, { navigation: { goBack() {}, replace: (...args) => destinations.push(args) }, route: { params: { gameId: 'p1' } } })); });
-    await act(async () => { mock.timers.tick(5_000); });
+    await act(async () => { jest.advanceTimersByTime(5_000); });
     assert.equal(destinations.length, 0);
-    await act(async () => { mock.timers.tick(5_000); });
+    await act(async () => { jest.advanceTimersByTime(5_000); });
     assert.deepEqual(destinations, [['Caught', { gameId: 'p1', disputarHasta: '2026-11-05T17:40:00Z' }]]);
     // Con el #261 el código se emite al pedirlo: la comprobación no puede pedir códigos.
     assert.equal(codeCalls, 1);
   } finally {
     await act(async () => tree.unmount());
-    mock.timers.reset();
+    jest.useRealTimers();
   }
 });
 
@@ -149,7 +142,7 @@ test('Eliminar envía seis dígitos y abre la pantalla de acierto', async () => 
 });
 
 test('Mi código empieza lleno aunque se abra al final del minuto y se renueva al caducar', async () => {
-  mock.timers.enable({ apis: ['setInterval', 'Date'], now: Date.parse('2026-11-05T17:30:59Z') });
+  jest.useFakeTimers({ now: Date.parse('2026-11-05T17:30:59Z') });
   let calls = 0;
   const { LifeCodeScreen } = load('screens/LifeCodeScreen.tsx', {
     ...common,
@@ -168,10 +161,10 @@ test('Mi código empieza lleno aunque se abra al final del minuto y se renueva a
   try {
     await act(async () => { tree = create(React.createElement(LifeCodeScreen, { navigation: { goBack() {} }, route: { params: { gameId: 'p1' } } })); });
     assert.match(JSON.stringify(tree.toJSON()), /"60 s"/);
-    await act(async () => { mock.timers.tick(59_000); });
+    await act(async () => { jest.advanceTimersByTime(59_000); });
     assert.equal(calls, 1);
     assert.match(JSON.stringify(tree.toJSON()), /"1 s"/);
-    await act(async () => { mock.timers.tick(1_000); });
+    await act(async () => { jest.advanceTimersByTime(1_000); });
     assert.equal(calls, 2);
     const shown = JSON.stringify(tree.toJSON());
     assert.match(shown, /105/);
@@ -180,7 +173,7 @@ test('Mi código empieza lleno aunque se abra al final del minuto y se renueva a
     assert.match(shown, /60 s/);
   } finally {
     await act(async () => tree.unmount());
-    mock.timers.reset();
+    jest.useRealTimers();
   }
 });
 
