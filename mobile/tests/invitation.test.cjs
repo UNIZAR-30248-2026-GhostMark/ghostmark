@@ -253,6 +253,14 @@ async function mountNavigator({ initialURL = null, signedIn = true, consentRoute
       nextAccountScreen: () => nextRoute,
       setSessionExpiredHandler() {},
     },
+    '../api/game': { getMyGames: async () => [] },
+    '../notifications/notificationService': {
+      listenForNotificationResponses: () => () => {},
+      requestAndRegisterNotifications: async () => {},
+    },
+    '../utils/notificationRouting': {
+      notificationDestination: () => ({ screen: 'Home' }),
+    },
   };
   for (const screen of ['ApiStatus', 'AvailabilityConsent', 'CreateGameData', 'CreateGameRules', 'CreateGameMissions', 'CreateGameZones', 'ReviewAiMissions', 'GameInvitation', 'GameNorms', 'WaitingRoom', 'GameStarted', 'MissionCard', 'LifeCode', 'Eliminate', 'EliminationSuccess', 'GameCancelled', 'OutOfGame', 'ShareGame', 'ScanInvitation', 'Home', 'LocationConsent', 'Profile', 'SignIn', 'Schedule', 'Welcome', 'GameTab', 'SafeZonesMap', 'GameEnded', 'Caught', 'OpenDispute', 'Dispute', 'DisputeList', 'Feed']) {
     imports[`../screens/${screen}Screen`] = { [`${screen}Screen`]: () => null };

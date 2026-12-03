@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Linking, Text, View } from "react-native";
 
 import { getCurrentAccount, nextAccountScreen, restoreSession, setSessionExpiredHandler } from "../api/auth";
+import { getMyGames } from "../api/game";
 import { ApiStatusScreen } from "../screens/ApiStatusScreen";
 import { AvailabilityConsentScreen } from "../screens/AvailabilityConsentScreen";
 import { CreateGameDataScreen } from "../screens/CreateGameDataScreen";
@@ -44,6 +45,8 @@ import { typography } from "../theme/typography";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
 import type { RootStackParamList } from "../types/navigation";
+import { listenForNotificationResponses, requestAndRegisterNotifications } from "../notifications/notificationService";
+import { notificationDestination, type NotificationData } from "../utils/notificationRouting";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
@@ -65,6 +68,7 @@ export function RootNavigator() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const invitations = useRef(createInvitationInbox());
+  const notificationsForAccount = useRef<string | undefined>(undefined);
   const showServerWakeupNotice = useServerWakeupNotice(!initialRoute && !error, attempt);
 
   const openPendingInvitation = useCallback(() => {
@@ -74,6 +78,37 @@ export function RootNavigator() {
       && screen !== "Welcome" && screen !== "SignIn";
     const code = invitations.current.take(ready);
     if (code) navigationRef.navigate("GameInvitation", { code });
+  }, []);
+
+  const openNotification = useCallback((data: NotificationData) => {
+    if (!navigationRef.isReady()) return;
+    const destination = notificationDestination(data);
+    if (destination.screen === "Home") navigationRef.navigate("Home");
+    else if (destination.screen === "GameEnded") {
+      // La pantalla de fin necesita el resumen completo; el Wrapped sigue siendo una acción opcional desde ella (R12-86).
+      void getMyGames()
+        .then((games) => {
+          const game = games.find((item) => item.id === destination.gameId && item.estado === "CERRADA");
+          if (!navigationRef.isReady()) return;
+          if (game) navigationRef.navigate("GameEnded", { game });
+          else navigationRef.navigate("Home");
+        })
+        .catch(() => {
+          if (navigationRef.isReady()) navigationRef.navigate("Home");
+        });
+    }
+    else if (destination.screen === "Dispute") navigationRef.navigate("Dispute", { gameId: destination.gameId, disputeId: destination.disputeId });
+    else if (destination.screen === "DisputeList") navigationRef.navigate("DisputeList", { gameId: destination.gameId });
+    else if (destination.screen === "MissionCard") navigationRef.navigate("MissionCard", { gameId: destination.gameId });
+    else navigationRef.navigate("GameTab", { gameId: destination.gameId });
+  }, []);
+
+  const prepareNotifications = useCallback(() => {
+    const account = getCurrentAccount();
+    if (!account) { notificationsForAccount.current = undefined; return; }
+    if (notificationsForAccount.current === account.id) return;
+    notificationsForAccount.current = account.id;
+    void requestAndRegisterNotifications();
   }, []);
 
   useEffect(() => {
@@ -92,6 +127,8 @@ export function RootNavigator() {
     }).catch(() => undefined);
     return () => { active = false; subscription.remove(); };
   }, [openPendingInvitation]);
+
+  useEffect(() => listenForNotificationResponses(openNotification), [openNotification]);
 
   useEffect(() => {
     setSessionExpiredHandler(() => {
@@ -119,7 +156,7 @@ export function RootNavigator() {
     </View></Screen>;
   }
   return (
-    <NavigationContainer ref={navigationRef} theme={navigationTheme} onReady={openPendingInvitation} onStateChange={openPendingInvitation}>
+    <NavigationContainer ref={navigationRef} theme={navigationTheme} onReady={() => { openPendingInvitation(); prepareNotifications(); }} onStateChange={() => { openPendingInvitation(); prepareNotifications(); }}>
       <Stack.Navigator initialRouteName={initialRoute} screenOptions={{ headerShown: false, animation: "fade" }}>
         <Stack.Screen name="Welcome" component={WelcomeScreen} />
         <Stack.Screen name="SignIn" component={SignInScreen} />
