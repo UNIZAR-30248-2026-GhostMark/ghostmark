@@ -255,7 +255,7 @@ Lo hacen las claves ajenas, sin código en el servicio de borrar la cuenta:
 - Sus invitaciones recibidas se borran (`on delete cascade`).
 - En las que envió como máster, `invitante_id` pasa a `null` y la bandeja dice «cuenta eliminada». Si la partida estaba `EN_INSCRIPCION`, borrar la cuenta del máster ya la cancela, así que la invitación deja de salir.
 
-Migración: `V202612031000__amistad_invitacion.sql` (15.1). La fecha se cambia por la del día en que se abre la PR de la 15.1, como dicen las convenciones.
+Migración: `V202612030930__amistad_invitacion.sql` (15.1).
 
 ### API
 
