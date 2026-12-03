@@ -18,6 +18,10 @@ tags:
     description: Crear, configurar y compartir una partida (PBI 2, #3)
   - name: inscripcion
     description: Inscribirse en una partida (PBI 3, #4)
+  - name: amigos
+    description: |
+      Lista de amigos por alias e invitaciones del máster a una partida (PBI 15, #15).
+      La lista es una agenda en un solo sentido; aceptar una invitación es inscribirse con su código.
   - name: misiones
     description: |
       Misiones generadas con IA y aprobadas por el máster (PBI 6a, #6), y biblioteca si la IA falla (PBI 6b, #190).
@@ -203,6 +207,76 @@ paths:
               schema: { $ref: '#/components/schemas/Horario' }
         '400': { $ref: '#/components/responses/DatosNoValidos' }
         '401': { $ref: '#/components/responses/NoAutenticado' }
+  /api/v1/cuentas/yo/amigos:
+    get:
+      tags: [amigos]
+      operationId: listarMisAmigos
+      summary: Mis amigos
+      responses:
+        '200':
+          description: Alias de mis amigos, por orden alfabético
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Amigo' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+    post:
+      tags: [amigos]
+      operationId: anadirAmigo
+      summary: Añadir un amigo por su alias
+      description: Sin distinguir mayúsculas. El otro no tiene que aceptar ni se entera.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Amigo' }
+            example: { alias: pablo_eina }
+      responses:
+        '201':
+          description: Añadido, con el alias tal como está escrito en su cuenta
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Amigo' }
+        '400': { $ref: '#/components/responses/DatosNoValidos' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: Ya está en mi lista (`YA_ES_AMIGO`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/cuentas/yo/amigos/{alias}:
+    parameters:
+      - name: alias
+        in: path
+        required: true
+        schema: { $ref: '#/components/schemas/Alias' }
+    delete:
+      tags: [amigos]
+      operationId: quitarAmigo
+      summary: Quitar un amigo de mi lista
+      responses:
+        '204': { description: 'Quitado, o no estaba' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+  /api/v1/cuentas/yo/invitaciones:
+    get:
+      tags: [amigos]
+      operationId: listarMisInvitaciones
+      summary: Mi bandeja de invitaciones
+      description: |
+        Solo las de partidas en inscripción antes de su hora de arranque (R12-102). Para aceptar, la app abre
+        la partida con `codigoInvitacion` y se inscribe; al inscribirse, la invitación se borra. No se
+        rechazan: «MÁS TARDE» no llama al servidor y la invitación sigue en la bandeja.
+      responses:
+        '200':
+          description: De la más nueva a la más antigua
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Invitacion' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
   /api/v1/partidas:
     post:
       tags: [partida]
@@ -363,6 +437,38 @@ paths:
         '404': { $ref: '#/components/responses/NoEncontrada' }
         '409':
           description: 'La partida está cerrada (`PARTIDA_NO_EN_JUEGO`): al cerrar se borra el estado de los jugadores (PBI 14)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/v1/partidas/{partidaId}/invitaciones:
+    parameters:
+      - $ref: '#/components/parameters/PartidaId'
+    post:
+      tags: [amigos]
+      operationId: invitarAmigos
+      summary: Invitar a mis amigos a la partida (máster)
+      description: |
+        Solo con la partida en inscripción y antes de su hora de arranque: no se invita a una partida empezada.
+        Cada alias tiene que estar en la lista de amigos del máster; si alguno no lo está, no se invita a nadie.
+        Quien ya está inscrito o ya estaba invitado se salta sin error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NuevasInvitaciones' }
+            example: { aliases: [pablo_eina, lucia_22] }
+      responses:
+        '204': { description: Invitaciones enviadas }
+        '400':
+          description: Datos no válidos (`DATOS_NO_VALIDOS`) o algún alias no es amigo mío (`NO_ES_AMIGO`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/NoAutenticado' }
+        '403': { $ref: '#/components/responses/NoEsMaster' }
+        '404': { $ref: '#/components/responses/NoEncontrada' }
+        '409':
+          description: La partida no está en inscripción o ya pasó su hora de arranque (`PARTIDA_NO_ABIERTA`)
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1349,6 +1455,33 @@ components:
           allOf:
             - $ref: '#/components/schemas/EstadoJugador'
           description: 'Estado del jugador en la partida; VIVO mientras la partida no ha arrancado'
+    Amigo:
+      type: object
+      required: [alias]
+      properties:
+        alias: { $ref: '#/components/schemas/Alias' }
+    NuevasInvitaciones:
+      type: object
+      required: [aliases]
+      properties:
+        aliases:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/Alias' }
+    Invitacion:
+      type: object
+      required: [id, nombre, aliasInvitante, codigoInvitacion, inicioEn, finEn, numInscritos, creadaEn]
+      properties:
+        id: { type: string, format: uuid }
+        nombre: { type: string, description: Nombre de la partida }
+        aliasInvitante: { type: [string, 'null'], description: El máster que invitó. Nulo si borró su cuenta («cuenta eliminada») }
+        codigoInvitacion: { $ref: '#/components/schemas/CodigoInvitacion' }
+        inicioEn: { type: string, format: date-time }
+        finEn: { type: string, format: date-time }
+        numInscritos: { type: integer, minimum: 0 }
+        creadaEn: { type: string, format: date-time }
     CodigoInvitacion:
       type: string
       pattern: '^[2-9A-HJKMNP-Z]{8}$'
