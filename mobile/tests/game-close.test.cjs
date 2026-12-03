@@ -106,12 +106,12 @@ test('un empate de muchos muestra un resumen y deja abrir la lista completa', as
   assert.match(texts(), /Alias muy largo seis/);
 });
 
-function gameTab({ games = [inPlay], players, disputes = [], close = async () => closedGame(result('GANADOR', ['Marta'], 4, 'MASTER')) } = {}) {
+function gameTab({ games = [inPlay], players, disputes = [], close = async () => closedGame(result('GANADOR', ['Marta'], 4, 'MASTER')), abandon = async () => {}, expel = async () => {} } = {}) {
   const calls = [];
-  const navigation = { destinations: [], replaced: [], navigate(...args) { this.destinations.push(args); }, replace(...args) { this.replaced.push(args); } };
+  const navigation = { destinations: [], replaced: [], resets: [], navigate(...args) { this.destinations.push(args); }, replace(...args) { this.replaced.push(args); }, reset(...args) { this.resets.push(args); } };
   const { GameTabScreen } = load('screens/GameTabScreen.tsx', { ...common,
     '../api/auth': { getCurrentAccount: () => ({ alias: 'fantasmilla' }) },
-    '../api/game': { getMyGames: async () => games, getSafeZones: async () => ({ zonas: [] }), getDisputes: async () => disputes, closeGame: (...args) => { calls.push(args); return close(...args); } },
+    '../api/game': { getMyGames: async () => games, getSafeZones: async () => ({ zonas: [] }), getDisputes: async () => disputes, closeGame: (...args) => { calls.push(['close', ...args]); return close(...args); }, abandonGame: (...args) => { calls.push(['abandon', ...args]); return abandon(...args); }, expelPlayer: (...args) => { calls.push(['expel', ...args]); return expel(...args); } },
     '../api/inscription': { getPlayers: async () => players ?? [{ id: 'i1', alias: 'fantasmilla', esMaster: true }, { id: 'i2', alias: 'Marta', esMaster: false }] },
     '../components/MapZones': { MapZones: 'MapZones' },
   });
@@ -136,7 +136,7 @@ test('el máster cierra desde la pestaña Partida tras confirmar y se abre el fi
   assert.equal(dialog().props.visible, false);
   await act(async () => byLabel('Cerrar partida').props.onPress());
   await act(async () => dialog().props.onConfirm());
-  assert.deepEqual(calls, [['p1']]);
+  assert.deepEqual(calls, [['close', 'p1']]);
   assert.deepEqual(navigation.replaced, [['GameEnded', { game: closedGame(result('GANADOR', ['Marta'], 4, 'MASTER')) }]]);
 });
 
@@ -178,7 +178,140 @@ test('los estados y el contador de vivos solo salen cuando el servidor los manda
   const conEstado = gameTab({ players: [{ id: 'i1', alias: 'fantasmilla', esMaster: true, estado: 'VIVO' }, { id: 'i2', alias: 'Marta', esMaster: false, estado: 'VIVO' }, { id: 'i3', alias: null, esMaster: false, estado: 'ELIMINADO' }] });
   await mount(conEstado.GameTabScreen, { navigation: conEstado.navigation, route: { params: { gameId: 'p1' } } });
   assert.match(texts(), /2 vivos de 3/);
-  assert.match(texts(), /Cuenta eliminada \| ELIMINADO/);
+  assert.match(texts(), /Cuenta eliminada \| EXPULSAR \| ELIMINADO/);
+});
+
+test('#368: el máster expulsa con confirmación GhostMark y los vivos se mantienen arriba', async () => {
+  const players = [
+    { id: 'i3', alias: 'Lucía', esMaster: false, estado: 'ABANDONADO' },
+    { id: 'i1', alias: 'fantasmilla', esMaster: true, estado: 'VIVO' },
+    { id: 'i4', alias: 'Dani', esMaster: false, estado: 'EXPULSADO' },
+    { id: 'i2', alias: 'Marta', esMaster: false, estado: 'VIVO' },
+  ];
+  const { GameTabScreen, calls } = gameTab({ players });
+  await mount(GameTabScreen, { navigation: { navigate() {}, replace() {}, reset() {} }, route: { params: { gameId: 'p1' } } });
+  const shownPlayers = texts();
+  assert.ok(shownPlayers.indexOf('fantasmilla') < shownPlayers.indexOf('Lucía'));
+  assert.ok(shownPlayers.indexOf('Marta') < shownPlayers.indexOf('Dani'));
+  await act(async () => byLabel('Expulsar a Marta').props.onPress());
+  const dialog = tree.root.findByType('ConfirmDialog');
+  assert.equal(dialog.props.title, '¿Expulsar a Marta?');
+  assert.match(dialog.props.message, /No se puede deshacer/);
+  await act(async () => dialog.props.onConfirm());
+  assert.deepEqual(calls, [['expel', 'p1', 'i2']]);
+});
+
+test('#368: abandonar confirma y vuelve a Inicio tras llamar a la API', async () => {
+  const { GameTabScreen, navigation, calls } = gameTab({ games: [{ ...inPlay, soyMaster: false, soyJugador: true }] });
+  await mount(GameTabScreen, { navigation, route: { params: { gameId: 'p1' } } });
+  assert.equal(Boolean(byLabel('Abandonar').props.disabled), false, 'quien juega puede abandonar');
+  await act(async () => byLabel('Abandonar').props.onPress());
+  const dialog = tree.root.findByType('ConfirmDialog');
+  assert.equal(dialog.props.title, '¿Abandonar la partida?');
+  await act(async () => dialog.props.onConfirm());
+  assert.deepEqual(calls, [['abandon', 'p1']]);
+  assert.deepEqual(navigation.resets, [[{ index: 0, routes: [{ name: 'Home' }] }]]);
+});
+
+test('12a: el máster también puede expulsar a un eliminado, pero no a quien ya se fue ni a sí mismo (R12-69)', async () => {
+  const players = [
+    { id: 'i1', alias: 'fantasmilla', esMaster: true, estado: 'VIVO' },
+    { id: 'i2', alias: 'Marta', esMaster: false, estado: 'VIVO' },
+    { id: 'i3', alias: 'Pablo', esMaster: false, estado: 'ELIMINADO' },
+    { id: 'i4', alias: 'Dani', esMaster: false, estado: 'EXPULSADO' },
+    { id: 'i5', alias: 'Lucía', esMaster: false, estado: 'ABANDONADO' },
+  ];
+  const { GameTabScreen } = gameTab({ players });
+  await mount(GameTabScreen, { navigation: { navigate() {}, replace() {}, reset() {} }, route: { params: { gameId: 'p1' } } });
+  assert.equal(byLabel('Expulsar a Marta') !== undefined, true);
+  assert.equal(byLabel('Expulsar a Pablo') !== undefined, true);
+  assert.equal(byLabel('Expulsar a Dani') === undefined, true);
+  assert.equal(byLabel('Expulsar a Lucía') === undefined, true);
+  assert.equal(byLabel('Expulsar a fantasmilla') === undefined, true);
+});
+
+test('12a: quien no es máster no ve «Expulsar»', async () => {
+  const players = [{ id: 'i1', alias: 'Ana', esMaster: true, estado: 'VIVO' }, { id: 'i2', alias: 'Marta', esMaster: false, estado: 'VIVO' }];
+  const { GameTabScreen } = gameTab({ games: [{ ...inPlay, soyMaster: false, soyJugador: true }], players });
+  await mount(GameTabScreen, { navigation: { navigate() {}, replace() {}, reset() {} }, route: { params: { gameId: 'p1' } } });
+  assert.equal(byLabel('Expulsar a Marta') === undefined, true);
+});
+
+test('12a: el último vivo no puede abandonar y la app le dice que la partida se cierra sola (R12-77)', async () => {
+  const { GameTabScreen, navigation } = gameTab({ games: [{ ...inPlay, soyMaster: false, soyJugador: true }], abandon: async () => { throw new ApiError('Conflict', 409, 'ULTIMO_VIVO'); } });
+  await mount(GameTabScreen, { navigation, route: { params: { gameId: 'p1' } } });
+  await act(async () => byLabel('Abandonar').props.onPress());
+  await act(async () => tree.root.findByType('ConfirmDialog').props.onConfirm());
+  assert.match(texts(), /Eres el único vivo: la partida se cierra sola en unos minutos\./);
+  assert.equal(tree.root.findByType('ConfirmDialog').props.visible, false, 'la confirmación se cierra');
+  assert.equal(navigation.resets.length, 0);
+});
+
+test('12a: expulsar al último vivo o a quien ya se fue explica el motivo', async () => {
+  const players = [{ id: 'i1', alias: 'fantasmilla', esMaster: true, estado: 'VIVO' }, { id: 'i2', alias: 'Marta', esMaster: false, estado: 'VIVO' }];
+  for (const [code, message] of [['ULTIMO_VIVO', /Es el único vivo: la partida se cierra sola en unos minutos\./], ['JUGADOR_FUERA', /Ese jugador ya no está en la partida\./]]) {
+    const { GameTabScreen } = gameTab({ players, expel: async () => { throw new ApiError('Conflict', 409, code); } });
+    await mount(GameTabScreen, { navigation: { navigate() {}, replace() {}, reset() {} }, route: { params: { gameId: 'p1' } } });
+    await act(async () => byLabel('Expulsar a Marta').props.onPress());
+    await act(async () => tree.root.findByType('ConfirmDialog').props.onConfirm());
+    assert.match(texts(), message);
+    await act(async () => tree.unmount());
+    tree = undefined;
+  }
+});
+
+const outGame = (miEstado, extra = {}) => ({ ...inPlay, id: 'p9', nombre: 'Killer Fuera', soyMaster: false, soyJugador: true, miEstado, ...extra });
+
+test('12a: la partida que abandoné va con las terminadas, dice «Has abandonado» y abre su pantalla (R12-70, R12-88)', async () => {
+  const active = { ...inPlay, id: 'p1', soyMaster: false, soyJugador: true, miEstado: 'VIVO' };
+  const left = outGame('ABANDONADO');
+  const closed = { ...closedGame(result('GANADOR', ['Marta'], 4)), id: 'p2', nombre: 'Killer Teleco' };
+  const destinations = [];
+  const { HomeScreen, selectHomeGames } = load('screens/HomeScreen.tsx', { ...common, '../api/game': { getMyGames: async () => [left, closed, active] } });
+  const waiting = { ...inPlay, id: 'p3', estado: 'EN_INSCRIPCION', soyMaster: false, soyJugador: true, miEstado: null };
+  const selected = selectHomeGames([left, waiting, closed, active]);
+  assert.equal(selected.featuredGame.id, 'p1');
+  assert.deepEqual(selected.otherGames.map((game) => game.id), ['p3', 'p9', 'p2'], 'después de las activas, con las terminadas');
+  await mount(HomeScreen, { navigation: { navigate: (...args) => destinations.push(args) }, route: { params: undefined } });
+  assert.match(texts(), /Has abandonado/);
+  const card = tree.root.findAllByType('Pressable').find((node) => node.findAllByType('Text').some((text) => text.props.children === 'Killer Fuera'));
+  await act(async () => card.props.onPress());
+  assert.deepEqual(destinations, [['OutOfGame', { game: left }]]);
+});
+
+test('12a: expulsado, en Inicio «Te han expulsado»; al cerrarse la partida ve el resultado como todos', async () => {
+  const { HomeScreen, selectHomeGames, isOutOfGame } = load('screens/HomeScreen.tsx', { ...common, '../api/game': { getMyGames: async () => [outGame('EXPULSADO')] } });
+  await mount(HomeScreen, { navigation: { navigate() {} }, route: { params: undefined } });
+  assert.match(texts(), /Te han expulsado/);
+  assert.equal(isOutOfGame(outGame('EXPULSADO')), true);
+  assert.equal(isOutOfGame(outGame('EXPULSADO', { estado: 'CERRADA' })), false, 'cerrada: resultado y Wrapped');
+  assert.equal(isOutOfGame(outGame('ABANDONADO', { soyMaster: true })), false, 'el máster que juega y abandona sigue siendo máster');
+  assert.equal(isOutOfGame(outGame('ELIMINADO')), false);
+  assert.equal(selectHomeGames([outGame('EXPULSADO')]).featuredGame.id, 'p9', 'si es la única, sale en grande');
+});
+
+test('12a: el máster que juega y abandona sigue entrando en la pestaña Partida', async () => {
+  const destinations = [];
+  const master = outGame('ABANDONADO', { soyMaster: true });
+  const { HomeScreen } = load('screens/HomeScreen.tsx', { ...common, '../api/game': { getMyGames: async () => [master] } });
+  await mount(HomeScreen, { navigation: { navigate: (...args) => destinations.push(args) }, route: { params: undefined } });
+  const card = tree.root.findAllByType('Pressable').find((node) => node.findAllByType('Text').some((text) => text.props.children === 'KILLER FUERA'));
+  await act(async () => card.props.onPress());
+  assert.deepEqual(destinations, [['GameTab', { gameId: 'p9' }]]);
+});
+
+test('12a: la pantalla de quien ya no juega lo explica sin carta ni feed y vuelve a Inicio', async () => {
+  const { OutOfGameScreen } = load('screens/OutOfGameScreen.tsx', common);
+  const resets = [];
+  await mount(OutOfGameScreen, { navigation: { reset: (...args) => resets.push(args) }, route: { params: { game: outGame('EXPULSADO') } } });
+  assert.match(texts(), /TE HAN\nEXPULSADO/);
+  assert.match(texts(), /Killer Fuera/);
+  assert.match(texts(), /Cuando se cierre, verás aquí el resultado/);
+  await act(async () => tree.root.findByType('PrimaryButton').props.onPress());
+  assert.deepEqual(resets, [[{ index: 0, routes: [{ name: 'Home' }] }]]);
+  await act(async () => tree.unmount());
+  await mount(OutOfGameScreen, { navigation: { reset() {} }, route: { params: { game: outGame('ABANDONADO') } } });
+  assert.match(texts(), /HAS\nABANDONADO/);
 });
 
 test('el cliente cierra con POST a la ruta del cierre del contrato', async () => {
@@ -186,6 +319,17 @@ test('el cliente cierra con POST a la ruta del cierre del contrato', async () =>
   const { closeGame } = load('api/game.ts', { './client': { request: async (...args) => { calls.push(args); return {}; } } });
   await closeGame('p 1');
   assert.deepEqual(calls, [['/api/v1/partidas/p%201/cierre', { method: 'POST' }]]);
+});
+
+test('#368: el cliente usa las rutas de abandono y expulsión del contrato', async () => {
+  const calls = [];
+  const { abandonGame, expelPlayer } = load('api/game.ts', { './client': { request: async (...args) => { calls.push(args); return {}; } } });
+  await abandonGame('p 1');
+  await expelPlayer('p 1', 'i 2');
+  assert.deepEqual(calls, [
+    ['/api/v1/partidas/p%201/abandono', { method: 'POST' }],
+    ['/api/v1/partidas/p%201/expulsiones', { body: { inscripcionId: 'i 2' }, method: 'POST' }],
+  ]);
 });
 
 test('Inicio enseña el resultado de la cerrada y la abre en el fin', async () => {

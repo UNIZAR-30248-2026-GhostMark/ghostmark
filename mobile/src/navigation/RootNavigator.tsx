@@ -13,6 +13,7 @@ import { CreateGameZonesScreen } from "../screens/CreateGameZonesScreen";
 import { ReviewAiMissionsScreen } from "../screens/ReviewAiMissionsScreen";
 import { GameInvitationScreen } from "../screens/GameInvitationScreen";
 import { GameCancelledScreen } from "../screens/GameCancelledScreen";
+import { OutOfGameScreen } from "../screens/OutOfGameScreen";
 import { GameNormsScreen } from "../screens/GameNormsScreen";
 import { GameStartedScreen } from "../screens/GameStartedScreen";
 import { GameEndedScreen } from "../screens/GameEndedScreen";
@@ -150,6 +151,7 @@ export function RootNavigator() {
         <Stack.Screen name="DisputeList" component={DisputeListScreen} />
         <Stack.Screen name="Feed" component={FeedScreen} />
         <Stack.Screen name="GameCancelled" component={GameCancelledScreen} />
+        <Stack.Screen name="OutOfGame" component={OutOfGameScreen} />
         <Stack.Screen name="ScanInvitation" component={ScanInvitationScreen} />
         <Stack.Screen name="ApiStatus" component={ApiStatusScreen} />
       </Stack.Navigator>
