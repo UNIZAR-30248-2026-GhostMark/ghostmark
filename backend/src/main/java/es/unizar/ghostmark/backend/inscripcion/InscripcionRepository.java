@@ -46,6 +46,8 @@ public class InscripcionRepository {
         jdbc.update("insert into franja_horario_inscripcion (inscripcion_id, dia, hora_inicio)"
                         + " select ?, dia, hora_inicio from franja_horario where cuenta_id = ?",
                 id, cuentaId);
+        jdbc.update("delete from invitacion where partida_id = ? and invitada_id = ?",
+                partidaId, cuentaId);
         return id;
     }
 
