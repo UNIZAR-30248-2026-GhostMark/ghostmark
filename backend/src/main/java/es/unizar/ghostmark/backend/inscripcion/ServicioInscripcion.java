@@ -90,6 +90,10 @@ public class ServicioInscripcion {
         if (!cuentaId.equals(partida.getMasterId()) && !inscripciones.existe(partidaId, cuentaId)) {
             throw new PartidaNoEncontradaException();
         }
+        if ("CERRADA".equals(partida.getEstado())) {
+            throw new ErrorInscripcion(HttpStatus.CONFLICT, "PARTIDA_NO_EN_JUEGO",
+                    "La partida está cerrada: se ve su Wrapped");
+        }
         return inscripciones.listar(partidaId);
     }
 

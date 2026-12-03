@@ -294,9 +294,11 @@ public class ServicioPartida {
     }
 
     private String miEstado(Partida partida, UUID cuentaId) {
-        return jdbc.queryForList("select jp.estado from jugador_partida jp"
-                + " join inscripcion i on i.id = jp.inscripcion_id"
-                + " where jp.partida_id = ? and i.cuenta_id = ?", String.class,
+        return jdbc.queryForList("select coalesce(jp.estado, w.estado_final) from inscripcion i"
+                + " left join jugador_partida jp on jp.inscripcion_id = i.id"
+                + " left join wrapped_jugador w on w.inscripcion_id = i.id"
+                + " where i.partida_id = ? and i.cuenta_id = ?"
+                + " and (jp.estado is not null or w.estado_final is not null)", String.class,
                 partida.getId(), cuentaId).stream().findFirst().orElse(null);
     }
 
@@ -339,24 +341,35 @@ public class ServicioPartida {
                 Integer.class, partidaId, cuentaId, partidaId, cuentaId);
     }
 
-    private Map<String, Object> resultado(Partida partida) {
+    public Map<String, Object> resultado(Partida partida) {
         if (!"CERRADA".equals(partida.getEstado())) {
             return null;
         }
-        List<Map<String, Object>> datos = jdbc.queryForList("select datos->>'resultado' as tipo,"
-                + " datos->>'motivo' as motivo, (datos->>'eliminaciones')::int as eliminaciones,"
-                + " ocurrido_en as cerrada_en"
-                + " from evento where partida_id = ? and tipo = 'PARTIDA_CERRADA'"
-                + " order by secuencia desc limit 1", partida.getId());
+        List<Map<String, Object>> datos = jdbc.queryForList("select resultado as tipo, motivo,"
+                + " coalesce((ganadores->0->>'eliminaciones')::int, 0) as eliminaciones,"
+                + " cerrada_en from resumen_partida where partida_id = ?", partida.getId());
+        String origen = "select g.id, g.pos from resumen_partida r"
+                + " cross join lateral jsonb_array_elements_text(jsonb_path_query_array("
+                + "r.ganadores, '$[*].inscripcionId')) with ordinality as g(id, pos)"
+                + " where r.partida_id = ?";
+        if (datos.isEmpty()) {
+            datos = jdbc.queryForList("select datos->>'resultado' as tipo,"
+                    + " datos->>'motivo' as motivo,"
+                    + " (datos->>'eliminaciones')::int as eliminaciones,"
+                    + " ocurrido_en as cerrada_en from evento where partida_id = ?"
+                    + " and tipo = 'PARTIDA_CERRADA' order by secuencia desc limit 1",
+                    partida.getId());
+            origen = "select g.id, g.pos from (select datos from evento"
+                    + " where partida_id = ? and tipo = 'PARTIDA_CERRADA'"
+                    + " order by secuencia desc limit 1) e"
+                    + " cross join lateral jsonb_array_elements_text(e.datos->'ganadores')"
+                    + " with ordinality as g(id, pos)";
+        }
         if (datos.isEmpty()) {
             return null;
         }
         Map<String, Object> dato = datos.get(0);
-        List<String> alias = jdbc.queryForList("select c.alias from (select datos from evento"
-                + " where partida_id = ? and tipo = 'PARTIDA_CERRADA'"
-                + " order by secuencia desc limit 1) e"
-                + " cross join lateral jsonb_array_elements_text(e.datos->'ganadores')"
-                + " with ordinality as g(id, pos)"
+        List<String> alias = jdbc.queryForList("select c.alias from (" + origen + ") g"
                 + " left join inscripcion i on i.id = g.id::uuid"
                 + " left join cuenta c on c.id = i.cuenta_id"
                 + " order by g.pos", String.class, partida.getId());

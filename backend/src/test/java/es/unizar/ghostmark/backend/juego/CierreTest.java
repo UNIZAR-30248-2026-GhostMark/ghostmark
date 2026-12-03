@@ -260,11 +260,11 @@ class CierreTest {
         }
 
         assertEquals(List.of(200, 409), codigos.stream().sorted().toList());
-        assertEquals(1, contarEventosDeCierre(mesa.juego()));
+        assertEquals(1, contarResumenes(mesa.juego()));
     }
 
     @Test
-    void elFeedSigueVisibleDespuesDelCierre() {
+    void elFeedDejaDeVerseAlCerrar() {
         Mesa mesa = conJugadores(3, false);
         arrancar(mesa).then().statusCode(200);
         Juego juego = mesa.juego();
@@ -284,9 +284,11 @@ class CierreTest {
         cerrar(mesa.master(), juego).then().statusCode(200)
                 .body("estado", equalTo("CERRADA"));
 
-        assertEquals(antes, feed(victima, juego));
-        assertEquals(antes, feed(cazador, juego));
-        assertEquals(antes, feed(mesa.master(), juego));
+        for (Persona persona : List.of(victima, cazador, mesa.master())) {
+            given().port(puerto).auth().oauth2(persona.token())
+                    .get("/api/v1/partidas/{id}/feed", juego.id()).then().statusCode(409)
+                    .body("codigo", equalTo("PARTIDA_NO_EN_JUEGO"));
+        }
     }
 
     @Test
@@ -307,7 +309,7 @@ class CierreTest {
                 .body("codigo", equalTo("NO_ES_MASTER"));
 
         assertEquals("EN_JUEGO", estado(juego));
-        assertEquals(0, contarEventosDeCierre(juego));
+        assertEquals(0, contarResumenes(juego));
     }
 
     @Test
@@ -343,7 +345,7 @@ class CierreTest {
         }
 
         assertEquals("CERRADA", estado(juego));
-        assertEquals(1, contarEventosDeCierre(juego));
+        assertEquals(1, contarResumenes(juego));
     }
 
     @Test
@@ -446,9 +448,9 @@ class CierreTest {
         return Instant.parse(fin);
     }
 
-    private int contarEventosDeCierre(Juego juego) {
-        return jdbc.queryForObject("select count(*) from evento where partida_id = ?"
-                + " and tipo = 'PARTIDA_CERRADA'", Integer.class, juego.id());
+    private int contarResumenes(Juego juego) {
+        return jdbc.queryForObject("select count(*) from resumen_partida where partida_id = ?",
+                Integer.class, juego.id());
     }
 
     /** Adelanta el reloj los 10 minutos para disputar y lanza la revisión del cierre (11a.2). */
@@ -554,10 +556,10 @@ class CierreTest {
     }
 
     private String cierre(Juego juego) {
-        return jdbc.queryForObject("select datos->>'resultado' || '|' || (datos->>'motivo')"
-                + " || '|' || (datos->>'eliminaciones') from evento where partida_id = ?"
-                + " and tipo = 'PARTIDA_CERRADA' order by secuencia desc limit 1", String.class,
-                juego.id());
+        return jdbc.queryForObject("select r.resultado || '|' || r.motivo || '|'"
+                + " || (select max(w.eliminaciones) from wrapped_jugador w"
+                + " where w.partida_id = r.partida_id and w.puesto = 1)"
+                + " from resumen_partida r where r.partida_id = ?", String.class, juego.id());
     }
 
     private void vencer(Juego juego) {

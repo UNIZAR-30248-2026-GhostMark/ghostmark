@@ -321,8 +321,13 @@ class InscripcionTest {
         assertEquals(antes, eventos(juego));
         assertTrue(jdbc.queryForObject("select cuenta_id is null from inscripcion where id = ?",
                 Boolean.class, id));
-        lista(master, juego).then().statusCode(200).body("[0].alias", nullValue())
-                .body("[0].id", equalTo(id.toString())).body("[0].esMaster", equalTo(false));
+        if ("EN_JUEGO".equals(estado)) {
+            lista(master, juego).then().statusCode(200).body("[0].alias", nullValue())
+                    .body("[0].id", equalTo(id.toString())).body("[0].esMaster", equalTo(false));
+        } else {
+            lista(master, juego).then().statusCode(409)
+                    .body("codigo", equalTo("PARTIDA_NO_EN_JUEGO"));
+        }
         String datos = jdbc.queryForObject("select string_agg(datos::text, '') from evento"
                 + " where partida_id = ?", String.class, juego.id());
         assertFalse(datos.contains(jugador.id().toString()));

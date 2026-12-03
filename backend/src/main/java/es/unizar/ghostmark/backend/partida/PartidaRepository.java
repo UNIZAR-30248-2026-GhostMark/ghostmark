@@ -54,6 +54,13 @@ public interface PartidaRepository extends JpaRepository<Partida, UUID> {
             + " and not " + PENDIENTE + " order by p.id", nativeQuery = true)
     List<UUID> pendientesDeCerrar(Instant ahora);
 
+    @Query(value = "select p.id from partida p where p.estado = 'CERRADA' and not exists"
+            + " (select 1 from resumen_partida r where r.partida_id = p.id) and exists"
+            + " (select 1 from evento e where e.partida_id = p.id"
+            + " and e.tipo = 'PARTIDA_CERRADA') order by p.id",
+            nativeQuery = true)
+    List<UUID> cerradasSinResumen();
+
     @Query(value = "select " + PENDIENTE + " from partida p where p.id = :partidaId",
             nativeQuery = true)
     boolean conCierrePendiente(UUID partidaId, Instant ahora);
