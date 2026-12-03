@@ -321,6 +321,40 @@ class AvisosTest {
     }
 
     @Test
+    void conElMasterImplicadoElAvisoDeArbitrarSoloLlegaAlSorteado() {
+        Mesa mesa = preparar(3, true);
+        String delMaster = movil(mesa.master());
+        for (Persona jugador : mesa.jugadores()) {
+            movil(jugador);
+        }
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .post(PARTIDA + "/arranque", mesa.id()).then().statusCode(200);
+        UUID masterId = inscripcion(mesa.master(), mesa);
+        UUID cazadorId = jdbc.queryForObject("select inscripcion_id from jugador_partida"
+                + " where objetivo_id = ?", UUID.class, masterId);
+        given().port(puerto).auth().oauth2(persona(mesa, cazadorId).token())
+                .contentType(ContentType.JSON)
+                .body(Map.of("codigo", CodigosDePrueba.emitir(jdbc, masterId, reloj.instant()),
+                        "resultadoZona", "FUERA"))
+                .post(PARTIDA + "/eliminaciones", mesa.id()).then().statusCode(200);
+
+        String disputa = given().port(puerto).auth().oauth2(mesa.master().token())
+                .contentType(ContentType.JSON)
+                .body(Map.of("tipo", "ELIMINACION", "texto", "No me ha eliminado"))
+                .post(PARTIDA + "/disputas", mesa.id()).then().statusCode(201)
+                .extract().path("id");
+
+        UUID sorteado = jdbc.queryForObject("select arbitro_id from disputa where id = ?::uuid",
+                UUID.class, disputa);
+        assertEquals(List.of(token(persona(mesa, sorteado))),
+                destinos("DISPUTA_ARBITRO_SORTEADO", mesa));
+        assertEquals(List.of(token(persona(mesa, cazadorId))),
+                destinos("DISPUTA_BLOQUEA_CAZADOR", mesa));
+        assertTrue(avisosDe(mesa).stream().noneMatch(aviso -> aviso.token().equals(delMaster)
+                && aviso.datos().get("tipo").startsWith("DISPUTA")));
+    }
+
+    @Test
     void alAnularSoloSeAvisaAQuienCambiaDeObjetivoODeMision() {
         Mesa mesa = preparar(5);
         for (Persona jugador : mesa.jugadores()) {
@@ -420,6 +454,10 @@ class AvisosTest {
     }
 
     private Mesa preparar(int numJugadores) {
+        return preparar(numJugadores, false);
+    }
+
+    private Mesa preparar(int numJugadores, boolean masterJuega) {
         Persona master = registrar();
         Instant arranque = reloj.instant().plus(Duration.ofDays(1));
         Response creada = given().port(puerto).auth().oauth2(master.token())
@@ -427,7 +465,7 @@ class AvisosTest {
                                 .substring(3, 9), "inicioEn", arranque.toString(),
                         "finEn", arranque.plus(Duration.ofDays(7)).toString(),
                         "tipoMisiones", "BIBLIOTECA", "plazoDisputaHoras", 6,
-                        "entradasTardias", false, "masterJuega", false))
+                        "entradasTardias", false, "masterJuega", masterJuega))
                 .post("/api/v1/partidas").then().statusCode(201).extract().response();
         UUID id = UUID.fromString(creada.path("id"));
         List<Persona> jugadores = new ArrayList<>();
