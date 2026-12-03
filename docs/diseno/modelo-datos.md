@@ -1105,7 +1105,7 @@ erDiagram
 | `token` | `varchar(200)` | no nulo; único; `check` con la forma `ExponentPushToken[…]` | Lo da `expo-notifications` en el móvil. Si otra cuenta registra el mismo token (se cambia de cuenta en el mismo móvil), pasa a la nueva |
 | `registrado_en` | `timestamptz` | no nulo | |
 
-- Migración (13a.1): `V202611301000__dispositivo_aviso.sql`, que también añade `disputa.plazo_avisado` (ver «Avisos por reloj»). Se renombra con la fecha del día en que se abre la PR, que tiene que quedar por detrás de las migraciones de la 12a.1 y la 14.1.
+- Migración (13a.1): `V202612031500__dispositivo_aviso.sql`, que también añade `disputa.plazo_avisado` (ver «Avisos por reloj»). Va detrás de las migraciones de la 12a.1, la 14.1 y la 15.1.
 - **Borrar la cuenta (criterio 5):** sus filas se borran con ella (`on delete cascade`). Esta PBI no guarda nada más de la persona: los avisos no se guardan, se envían y se olvidan.
 
 ### Registrar el móvil
