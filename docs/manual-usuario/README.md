@@ -25,6 +25,18 @@ Puedes cambiarlo más tarde en Perfil, «Mi horario lectivo».
 
 <img src="img/f1-a2-horario.png" alt="Horario lectivo con clase el lunes y el miércoles de 9:00 a 10:00" width="250">
 
+#### Importar el horario desde tu calendario
+
+Si tienes las clases en un calendario, expórtalo como fichero .ics y, en la pantalla del horario, pulsa «Importar calendario (.ics)» y elige el fichero. La rejilla se rellena con tus clases y sustituye a lo que tuvieras marcado. Todavía no se guarda nada: revisa los días, corrige lo que haga falta y pulsa «Siguiente» o «Confirmar horario».
+
+- Solo entran las clases que se repiten cada semana, de lunes a viernes. Las citas sueltas, los fines de semana y las asignaturas que ya han terminado no se importan.
+- Si una clase no empieza o no acaba en punto o a y media, se marca entera la franja que toca: una clase de 9:15 a 10:45 ocupa de 9:00 a 11:00. Lo que cae antes de las 08:00 o después de las 21:00 se queda fuera.
+- Si el fichero no es un calendario .ics, la app dice «El fichero no es un calendario .ics válido.». Si no tiene ninguna clase que se repita cada semana entre semana, dice «El calendario no contiene clases.» o «El calendario no contiene clases semanales de lunes a viernes dentro del horario de la rejilla.». En los dos casos la rejilla se queda como estaba.
+
+El botón está también en Perfil y en el horario de cada partida (apartado 3.4).
+
+<img src="img/horario-importado.png" alt="Horario lectivo con las clases importadas del calendario" width="250"> <img src="img/horario-importar-error.png" alt="Horario con «El fichero no es un calendario .ics válido.»" width="250">
+
 ### 1.3 Ubicación y disponibilidad
 
 Se piden una sola vez, al crear la cuenta. Si cierras la app antes de aceptarlos, te los pide al volver a iniciar sesión.
