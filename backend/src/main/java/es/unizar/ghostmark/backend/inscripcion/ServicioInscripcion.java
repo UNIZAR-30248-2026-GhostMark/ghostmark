@@ -2,6 +2,7 @@ package es.unizar.ghostmark.backend.inscripcion;
 
 import es.unizar.ghostmark.backend.cuenta.CuentaRepository;
 import es.unizar.ghostmark.backend.evento.ServicioEvento;
+import es.unizar.ghostmark.backend.juego.ServicioEntradaTardia;
 import es.unizar.ghostmark.backend.partida.Partida;
 import es.unizar.ghostmark.backend.partida.PartidaNoEncontradaException;
 import es.unizar.ghostmark.backend.partida.PartidaRepository;
@@ -22,13 +23,16 @@ public class ServicioInscripcion {
     private final PartidaRepository partidas;
     private final CuentaRepository cuentas;
     private final ServicioEvento eventos;
+    private final ServicioEntradaTardia entradaTardia;
 
     public ServicioInscripcion(InscripcionRepository inscripciones, PartidaRepository partidas,
-            CuentaRepository cuentas, ServicioEvento eventos) {
+            CuentaRepository cuentas, ServicioEvento eventos,
+            ServicioEntradaTardia entradaTardia) {
         this.inscripciones = inscripciones;
         this.partidas = partidas;
         this.cuentas = cuentas;
         this.eventos = eventos;
+        this.entradaTardia = entradaTardia;
     }
 
     @Transactional
@@ -46,8 +50,7 @@ public class ServicioInscripcion {
         }
         Partida partida = partidas.bloquearPorCodigo(peticion.codigo())
                 .orElseThrow(PartidaNoEncontradaException::new);
-        if (!"EN_INSCRIPCION".equals(partida.getEstado())
-                || !ahora.isBefore(partida.getInicioEn())) {
+        if (!entradaTardia.admite(partida, ahora)) {
             throw new ErrorInscripcion(HttpStatus.CONFLICT, "PARTIDA_NO_ABIERTA",
                     "La partida ya no admite inscripciones");
         }
@@ -58,6 +61,9 @@ public class ServicioInscripcion {
             throw new ErrorInscripcion(HttpStatus.CONFLICT, "YA_INSCRITO", "Ya está inscrito");
         }
         UUID id = alta(partida.getId(), cuentaId, ahora);
+        if ("EN_JUEGO".equals(partida.getEstado())) {
+            entradaTardia.entrar(partida.getId(), id, ahora);
+        }
         return Map.of("id", id.toString(), "partidaId", partida.getId().toString(),
                 "inscritaEn", ahora.toString(), "horario", inscripciones.horario(id));
     }

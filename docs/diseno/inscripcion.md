@@ -10,7 +10,7 @@ Implementa los endpoints de inscripción del contrato `api/openapi.yaml` y las t
 | `GET /api/v1/partidas/{partidaId}/inscritos` | Máster o inscrito | `200`: id de inscripción, alias y esMaster, por orden de inscripción |
 | `GET /api/v1/cuentas/yo/partidas` | Cuenta autenticada | Incluye las partidas del máster y las del jugador, sin duplicados |
 
-El alta recibe `{"codigo":"K7PX4MQ2","aceptaNormas":true}`. Sin normas aceptadas devuelve `400 NORMAS_NO_ACEPTADAS`; los datos incompletos o inválidos, `400 DATOS_NO_VALIDOS`. Un código válido inexistente da `404 NO_ENCONTRADA`. Una inscripción duplicada da `409 YA_INSCRITO`; un máster que no juega, `409 ES_MASTER`; un estado distinto de `EN_INSCRIPCION` o una hora de arranque ya alcanzada, `409 PARTIDA_NO_ABIERTA`. Las entradas tardías quedan para la PBI 16.
+El alta recibe `{"codigo":"K7PX4MQ2","aceptaNormas":true}`. Sin normas aceptadas devuelve `400 NORMAS_NO_ACEPTADAS`; los datos incompletos o inválidos, `400 DATOS_NO_VALIDOS`. Un código válido inexistente da `404 NO_ENCONTRADA`. Una inscripción duplicada da `409 YA_INSCRITO`; un máster que no juega, `409 ES_MASTER`; un estado distinto de `EN_INSCRIPCION` o una hora de arranque ya alcanzada, `409 PARTIDA_NO_ABIERTA`. Con la PBI 16 también se admite la entrada en una partida en juego con entradas tardías: ver «Entradas tardías» en `modelo-datos.md`.
 
 La lista devuelve `404` tanto si no existe la partida como si quien llama no es el máster ni está inscrito. No expone correo, cuentaId, aceptaciones ni horarios de otros. Una inscripción conservada tras borrar la cuenta aparece con `alias: null`.
 

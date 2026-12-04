@@ -6,6 +6,7 @@ import es.unizar.ghostmark.backend.evento.ServicioEvento;
 import es.unizar.ghostmark.backend.inscripcion.ErrorInscripcion;
 import es.unizar.ghostmark.backend.inscripcion.InscripcionRepository;
 import es.unizar.ghostmark.backend.inscripcion.ServicioInscripcion;
+import es.unizar.ghostmark.backend.juego.ServicioEntradaTardia;
 import es.unizar.ghostmark.backend.reporte.ReporteRepository;
 import es.unizar.ghostmark.backend.sesion.DatosNoValidosException;
 import java.security.SecureRandom;
@@ -54,12 +55,13 @@ public class ServicioPartida {
     private final InscripcionRepository inscripciones;
     private final ServicioEvento eventos;
     private final ReporteRepository reportes;
+    private final ServicioEntradaTardia entradaTardia;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public ServicioPartida(PartidaRepository partidas, CuentaRepository cuentas,
             JdbcTemplate jdbc, ServicioInscripcion servicioInscripcion,
             InscripcionRepository inscripciones, ServicioEvento eventos,
-            ReporteRepository reportes) {
+            ReporteRepository reportes, ServicioEntradaTardia entradaTardia) {
         this.partidas = partidas;
         this.cuentas = cuentas;
         this.jdbc = jdbc;
@@ -67,6 +69,7 @@ public class ServicioPartida {
         this.inscripciones = inscripciones;
         this.eventos = eventos;
         this.reportes = reportes;
+        this.entradaTardia = entradaTardia;
     }
 
     @Transactional
@@ -163,7 +166,7 @@ public class ServicioPartida {
     }
 
     @Transactional(readOnly = true)
-    public Map<String, Object> obtenerPorCodigo(String codigo) {
+    public Map<String, Object> obtenerPorCodigo(String codigo, Instant ahora) {
         Partida partida = partidas.findByCodigoInvitacion(codigo)
                 .orElseThrow(PartidaNoEncontradaException::new);
         String aliasMaster = partida.getMasterId() == null ? null
@@ -175,6 +178,7 @@ public class ServicioPartida {
         vista.put("finEn", partida.getFinEn().toString());
         vista.put("aliasMaster", aliasMaster);
         vista.put("numInscritos", inscripciones.contar(partida.getId()));
+        vista.put("admiteEntrada", entradaTardia.admite(partida, ahora));
         return vista;
     }
 

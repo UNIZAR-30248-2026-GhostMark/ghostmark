@@ -217,7 +217,7 @@ class InscripcionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"EN_JUEGO", "CANCELADA", "CERRADA"})
+    @ValueSource(strings = {"CANCELADA", "CERRADA"})
     void partidaNoAbiertaRechazaInclusoEntradasTardias(String estado) {
         Juego juego = crear(registrar(), false);
         jdbc.update("update partida set estado = ?, entradas_tardias = true where id = ?",

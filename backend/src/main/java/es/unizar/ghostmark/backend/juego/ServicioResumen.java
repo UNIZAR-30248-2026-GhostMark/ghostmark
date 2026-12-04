@@ -99,7 +99,7 @@ public class ServicioResumen {
             }
             filas.add(new Fila(jugador.id(), jugador.estado(),
                     calculo.eliminacionesDe(jugador.id()),
-                    Math.max(0, Duration.between(calculo.inicio(), fin).toSeconds()),
+                    Math.max(0, Duration.between(calculo.entradaDe(jugador.id()), fin).toSeconds()),
                     JugadorPartidaRepository.fuera(jugador.estado())));
         }
         return filas;

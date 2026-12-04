@@ -38,13 +38,14 @@ class PartidaCodigoTest {
                 .then()
                 .statusCode(200)
                 .contentType(ContentType.JSON)
-                .body("size()", equalTo(6))
+                .body("size()", equalTo(7))
                 .body("nombre", equalTo("Killer Campus"))
                 .body("estado", equalTo("EN_INSCRIPCION"))
                 .body("inicioEn", equalTo(inicio.toString()))
                 .body("finEn", equalTo(inicio.plus(Duration.ofDays(7)).toString()))
                 .body("aliasMaster", equalTo("master_codigo"))
-                .body("numInscritos", equalTo(1));
+                .body("numInscritos", equalTo(1))
+                .body("admiteEntrada", equalTo(true));
     }
 
     @Test
@@ -95,7 +96,8 @@ class PartidaCodigoTest {
                 .then()
                 .statusCode(200)
                 .body("estado", equalTo("CANCELADA"))
-                .body("aliasMaster", nullValue());
+                .body("aliasMaster", nullValue())
+                .body("admiteEntrada", equalTo(false));
     }
 
     private String crear(String token) {

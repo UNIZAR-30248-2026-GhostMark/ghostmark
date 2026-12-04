@@ -351,6 +351,33 @@ class WrappedTest {
     }
 
     @Test
+    void quienEntraTardeCuentaDesdeQueEntroYTieneSuMisionEnElWrapped() {
+        Mesa mesa = preparar(4, false, List.of(), true);
+        Instant entra = inicio.plusSeconds(1000);
+        fijar(entra);
+        Persona tarde = registrar();
+        String codigo = jdbc.queryForObject("select codigo_invitacion from partida where id = ?",
+                String.class, mesa.id());
+        UUID nuevo = UUID.fromString(given().port(puerto).auth().oauth2(tarde.token())
+                .contentType(ContentType.JSON)
+                .body(Map.of("codigo", codigo, "aceptaNormas", true))
+                .post("/api/v1/inscripciones").then().statusCode(201).extract().path("id"));
+        String textoMision = textoMision(nuevo);
+        UUID cazador = jdbc.queryForObject("select inscripcion_id from jugador_partida"
+                + " where partida_id = ? and objetivo_id = ?", UUID.class, mesa.id(), nuevo);
+        fijar(entra.plus(Duration.ofDays(1)));
+        eliminar(mesa, cazador, nuevo);
+        fijar(entra.plus(Duration.ofDays(2)));
+        cerrar(mesa);
+
+        // R12-98: la partida arrancó 1000 s antes de que entrara; cuenta solo el día que estuvo.
+        wrapped(mesa, tarde.token()).then().statusCode(200)
+                .body("misCifras.segundosVivo", equalTo(86_400))
+                .body("misCifras.misiones", equalTo(List.of(textoMision)))
+                .body("masRapida.segundos", equalTo(86_400));
+    }
+
+    @Test
     void laMasRapidaCuentaDesdeQueRecibioElObjetivoAunqueSeRehagaElCiclo() {
         UUID a = UUID.randomUUID();
         UUID b = UUID.randomUUID();
@@ -551,18 +578,23 @@ class WrappedTest {
     }
 
     private Mesa preparar(int numJugadores, boolean masterJuega) {
-        return preparar(numJugadores, masterJuega, List.of());
+        return preparar(numJugadores, masterJuega, List.of(), false);
     }
 
     private Mesa preparar(int numJugadores, boolean masterJuega,
             List<Map<String, Object>> franjas) {
+        return preparar(numJugadores, masterJuega, franjas, false);
+    }
+
+    private Mesa preparar(int numJugadores, boolean masterJuega,
+            List<Map<String, Object>> franjas, boolean entradasTardias) {
         Persona master = registrar();
         Instant arranque = inicio.plus(Duration.ofDays(1));
         Response creada = given().port(puerto).auth().oauth2(master.token())
                 .contentType(ContentType.JSON).body(Map.of("nombre", "Wrapped", "inicioEn",
                         arranque.toString(), "finEn", arranque.plus(Duration.ofDays(7)).toString(),
                         "tipoMisiones", "BIBLIOTECA", "plazoDisputaHoras", 6,
-                        "entradasTardias", false, "masterJuega", masterJuega))
+                        "entradasTardias", entradasTardias, "masterJuega", masterJuega))
                 .post("/api/v1/partidas").then().statusCode(201).extract().response();
         UUID id = UUID.fromString(creada.path("id"));
         if (!franjas.isEmpty()) {

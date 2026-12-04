@@ -53,6 +53,16 @@ public class JugadorPartidaRepository {
         }
     }
 
+    public void crearTardio(UUID partidaId, UUID inscripcionId, UUID objetivoId,
+            UUID misionId) {
+        byte[] secreto = new byte[20];
+        aleatorio.nextBytes(secreto);
+        jdbc.update("insert into jugador_partida (inscripcion_id, partida_id, estado,"
+                        + " objetivo_id, mision_id, secreto_codigo)"
+                        + " values (?, ?, 'VIVO', ?, ?, ?)",
+                inscripcionId, partidaId, objetivoId, misionId, secreto);
+    }
+
     public Optional<DatosCodigo> obtenerCodigo(UUID partidaId, UUID inscripcionId) {
         return jdbc.query("select estado, secreto_codigo from jugador_partida"
                         + " where partida_id = ? and inscripcion_id = ?",

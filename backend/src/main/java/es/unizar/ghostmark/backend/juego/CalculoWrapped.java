@@ -31,6 +31,7 @@ class CalculoWrapped {
     private final Set<UUID> cumplidas = new HashSet<>();
     private final List<Muerte> muertes = new ArrayList<>();
     private final Map<UUID, Integer> eliminaciones = new HashMap<>();
+    private final Map<UUID, Instant> entrada = new HashMap<>();
     private Instant inicio;
     private Instant cierre;
     private String resultado;
@@ -77,6 +78,7 @@ class CalculoWrapped {
                     asignarMision(id(nueva, "inscripcionId"), id(nueva, "misionId"), ahora);
                 }
             }
+            case "JUGADOR_ENTRA_TARDE" -> entradaTardia(datos, ahora);
             case "JUGADOR_ABANDONA", "JUGADOR_EXPULSADO" -> salida(evento.tipo(), datos, ahora);
             case "PARTIDA_CERRADA" -> {
                 cierre = ahora;
@@ -109,6 +111,16 @@ class CalculoWrapped {
         asignarObjetivo(victima, null, ahora);
         asignarObjetivo(cazador, id(datos, "objetivoHeredadoId"), ahora);
         asignarMision(cazador, id(datos, "misionHeredadaId"), ahora);
+    }
+
+    // Quien entra tarde recibe el objetivo y la misión que tenía su cazador, y el cazador pasa a
+    // perseguirlo a él (16.1). Su tiempo vivo cuenta desde que entró (R12-98).
+    private void entradaTardia(JsonNode datos, Instant ahora) {
+        UUID nuevo = id(datos, "inscripcionId");
+        entrada.put(nuevo, ahora);
+        asignarObjetivo(nuevo, id(datos, "objetivoId"), ahora);
+        asignarMision(nuevo, id(datos, "misionId"), ahora);
+        asignarObjetivo(id(datos, "cazadorId"), nuevo, ahora);
     }
 
     private void salida(String tipo, JsonNode datos, Instant ahora) {
@@ -213,6 +225,10 @@ class CalculoWrapped {
 
     Instant inicio() {
         return inicio;
+    }
+
+    Instant entradaDe(UUID jugador) {
+        return entrada.getOrDefault(jugador, inicio);
     }
 
     Instant cierre() {
