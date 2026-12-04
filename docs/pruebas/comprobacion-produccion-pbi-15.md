@@ -1,0 +1,12 @@
+# Comprobación en producción y Android de la PBI 15
+
+**Tarea 15.6 (#403) · Estado pendiente.** Repetir los cuatro criterios en GhostMark para Android con la actualización del canal `production` que incluya la lista de amigos, el envío y la bandeja de invitaciones. Usar cuentas de prueba para el máster y tres jugadores (A, B y C) y partidas que aún estén en inscripción. Anotar la fecha, la versión de Android, la versión de la app y el resultado de cada caso.
+
+- [ ] **1. Añadir y quitar por alias.** El máster añade a A y a B desde «Amigos». Comprueba con A que añadirlo no crea una amistad recíproca, una invitación ni una inscripción. El máster quita a B, comprueba que desaparece de la lista y vuelve a añadirlo para el caso siguiente.
+- [ ] **2. Invitar como máster y recibir la invitación.** El máster crea una partida y pulsa «Invitar a amigos» desde «Compartir». Selecciona a A y a B en el mismo envío. Cada uno abre «Amigos» y ve su invitación con el alias del máster, la partida, las fechas y los inscritos. C comprueba que su bandeja no contiene esa invitación.
+- [ ] **3. Aceptar con las normas o dejar para después.** A pulsa «Más tarde», sale de «Amigos» y vuelve. La invitación sigue en la bandeja y A aún no está inscrito. A abre la invitación, pulsa «Unirme» y después «Acepto y me uno». C entra en esa misma partida por QR y acepta las normas. Ambos llegan a la sala de espera y figuran entre los inscritos. La invitación de A desaparece y la de B sigue pendiente.
+- [ ] **4. Borrar la cuenta.** Con B, que aún tiene la invitación pendiente, borra su cuenta y verifica desde la cuenta del máster que el alias de B ya no aparece en su lista. En una segunda partida, el máster invita a A desde la sala de espera. A añade al máster a su lista, comprueba que tiene la invitación y la deja pendiente. Borra la cuenta de prueba del máster y vuelve a «Amigos» con A. El alias del máster desaparece de su lista y la invitación se retira al cancelarse la partida.
+
+El caso 4 verifica desde Android lo que ve el jugador tras el borrado. La prueba de aceptación de la #402 comprueba que se borran las invitaciones recibidas y que las enviadas pierden el identificador de quien invitó. La prueba móvil de la #401 comprueba que un alias de invitante nulo se muestra como «cuenta eliminada».
+
+Al repetir la comprobación, guardar capturas de la app de «Amigos», «Invitar amigos» y el detalle de una invitación para el [manual de usuario](../manual-usuario/README.md#13-amigos-e-invitaciones-directas).
