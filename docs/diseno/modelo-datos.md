@@ -899,7 +899,7 @@ Operación del servidor `salir(partida, inscripcion, motivo, ahora)`, con `motiv
 | `visto_en` | `timestamptz` | nulo hasta que el máster abre la lista | Para el contador de no vistos (R12-75) |
 
 - Migración (12a.1): `V202611291800__abandono_reporte.sql`, que además amplía los `check` de `jugador_partida.estado` y `disputa.resuelta_por` y añade `jugador_partida.salida_en`.
-- Un reporte no cambia el estado de la partida, así que no es un evento ni sale en el feed. Reportar la propia misión no la cambia (R12-76).
+- Un reporte no cambia el estado de la partida, así que no es un evento ni sale en el feed. Al guardarlo se publica un evento de Spring, `ReporteRecibido`, para el aviso al máster (13a.2). Reportar la propia misión no la cambia (R12-76).
 - **Borrar la cuenta:** el reporte no tiene datos de la persona; se queda con las inscripciones, que en `EN_JUEGO` siguen con `cuenta_id` a `null`, y los alias salen como «cuenta eliminada». El test de borrado de cuenta lo comprueba (12b.1).
 - **Al cerrar la partida** se borran, salvo los de misiones de la biblioteca, que pasan a `reporte_biblioteca` sin autor ni partida (R12-84, ver «Wrapped y borrado al cerrar»).
 

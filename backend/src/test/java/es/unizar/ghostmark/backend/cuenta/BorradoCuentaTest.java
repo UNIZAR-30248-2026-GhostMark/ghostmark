@@ -71,6 +71,12 @@ class BorradoCuentaTest {
                 .post("/api/v1/partidas/{id}/arranque", partidaId).then().statusCode(200);
         UUID inscripcionId = jdbc.queryForObject("select id from inscripcion"
                 + " where partida_id = ? and cuenta_id = ?", UUID.class, partidaId, cuentaId);
+        String reporteId = given().port(puerto).auth().oauth2(tokenJugador)
+                .contentType(ContentType.JSON)
+                .body(Map.of("tipo", "MISION", "texto", "Revisar esta misión"))
+                .post("/api/v1/partidas/{id}/reportes", partidaId).then().statusCode(201)
+                .body("aliasAutor", equalTo(jugador.path("cuenta.alias")))
+                .extract().path("id");
         List<Map<String, Object>> anteriores = eventosDe(partidaId);
         assertFalse(anteriores.isEmpty());
         assertTrue(anteriores.stream().anyMatch(evento -> evento.get("datos").toString()
@@ -100,6 +106,12 @@ class BorradoCuentaTest {
                 .body("find { it.id == '" + inscripcionId + "' }.alias", nullValue())
                 .body("find { it.id == '" + inscripcionId + "' }.estado",
                         equalTo("ABANDONADO"));
+        Response reportes = given().port(puerto).auth().oauth2(tokenMaster)
+                .get("/api/v1/partidas/{id}/reportes", partidaId).then().statusCode(200)
+                .body("size()", equalTo(1)).body("[0].id", equalTo(reporteId))
+                .body("[0].aliasAutor", nullValue()).body("[0].texto", equalTo("Revisar esta misión"))
+                .body("[0].origenMision", equalTo("BIBLIOTECA")).extract().response();
+        sinRastroDe(reportes, jugador);
     }
 
     @Test
