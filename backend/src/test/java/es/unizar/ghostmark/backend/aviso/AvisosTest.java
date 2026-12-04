@@ -198,14 +198,29 @@ class AvisosTest {
     }
 
     @Test
-    void unReporteAvisaAlMaster() {
-        Mesa mesa = preparar(1);
+    void cualquierReporteAvisaAlMaster() {
+        Mesa mesa = preparar(3);
         String delMaster = movil(mesa.master());
-        movil(mesa.jugadores().getFirst());
+        for (Persona jugador : mesa.jugadores()) {
+            movil(jugador);
+        }
+        given().port(puerto).auth().oauth2(mesa.master().token())
+                .post(PARTIDA + "/arranque", mesa.id()).then().statusCode(200);
+        Persona autor = mesa.jugadores().getFirst();
 
-        avisos.reporteRecibido(mesa.id());
+        given().port(puerto).auth().oauth2(autor.token()).contentType(ContentType.JSON)
+                .body(Map.of("tipo", "MISION", "texto", "Mi misión no se puede hacer"))
+                .post(PARTIDA + "/reportes", mesa.id()).then().statusCode(201);
+        given().port(puerto).auth().oauth2(autor.token()).contentType(ContentType.JSON)
+                .body(Map.of("tipo", "JUGADOR", "texto", "No respeta las normas",
+                        "inscripcionId", inscripcion(mesa.jugadores().get(1), mesa).toString()))
+                .post(PARTIDA + "/reportes", mesa.id()).then().statusCode(201);
 
-        assertEquals(List.of(delMaster), destinos("REPORTE_RECIBIDO", mesa));
+        assertEquals(List.of(delMaster, delMaster), destinos("REPORTE_RECIBIDO", mesa));
+        assertTrue(avisosDe(mesa).stream()
+                .filter(aviso -> "REPORTE_RECIBIDO".equals(aviso.datos().get("tipo")))
+                .noneMatch(aviso -> aviso.texto().contains("misión no")
+                        || aviso.texto().contains(autor.alias())));
     }
 
     @Test

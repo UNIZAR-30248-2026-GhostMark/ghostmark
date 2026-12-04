@@ -1,6 +1,7 @@
 package es.unizar.ghostmark.backend.aviso;
 
 import es.unizar.ghostmark.backend.evento.EventoGuardado;
+import es.unizar.ghostmark.backend.reporte.ReporteRecibido;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -19,8 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -60,23 +59,18 @@ public class ServicioAvisos {
         });
     }
 
-    public void reporteRecibido(UUID partidaId) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(
-                    new TransactionSynchronization() {
-                        @Override
-                        public void afterCommit() {
-                            hilo.execute(() -> avisarReporte(partidaId));
-                        }
-                    });
-        } else {
-            hilo.execute(() -> avisarReporte(partidaId));
-        }
-    }
-
-    private void avisarReporte(UUID partidaId) {
-        avisar(master(partidaId), partidaId, null, "REPORTE_RECIBIDO", "Reporte recibido",
-                "Han enviado un reporte en " + nombre(partidaId) + ".");
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void alReportar(ReporteRecibido reporte) {
+        hilo.execute(() -> {
+            try {
+                avisar(master(reporte.partidaId()), reporte.partidaId(), null,
+                        "REPORTE_RECIBIDO", "Reporte recibido",
+                        "Han enviado un reporte en " + nombre(reporte.partidaId()) + ".");
+            } catch (RuntimeException error) {
+                LOG.warn("No se ha podido preparar el aviso del reporte: {}",
+                        error.getMessage());
+            }
+        });
     }
 
     private void avisarDe(EventoGuardado evento) {
