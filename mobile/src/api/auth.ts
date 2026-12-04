@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 
 import { ApiError, isExpiredAccessResponse, request, setAccessToken, setSessionRefresher } from "./client";
+import { notificationTokenStorageKey, unregisterNotificationDevice } from "./notifications";
 
 export type RegisterRequest = {
   alias: string;
@@ -96,9 +97,15 @@ export async function clearSession() {
   currentAccount = undefined;
   setAccessToken(undefined);
   await SecureStore.deleteItemAsync(refreshKey);
+  await SecureStore.deleteItemAsync(notificationTokenStorageKey);
 }
 
 export async function signOut() {
+  const notificationToken = await SecureStore.getItemAsync(notificationTokenStorageKey);
+  if (notificationToken) {
+    // No bloquear el cierre si no hay red: el próximo registro reasocia el token a la cuenta activa.
+    await unregisterNotificationDevice(notificationToken).catch(() => undefined);
+  }
   const tokenRefresco = await SecureStore.getItemAsync(refreshKey);
   if (tokenRefresco) {
     try {

@@ -12,7 +12,16 @@ function loadModule(name, imports) {
   return loadSource('src/api/' + name + '.ts', (id) => imports[id]);
 }
 const client = loadModule('client', {});
-const auth = loadModule('auth', { './client': client, 'expo-secure-store': secureStore });
+let unregisteredDeviceToken;
+const notifications = {
+  notificationTokenStorageKey: 'ghostmark_notification_token',
+  unregisterNotificationDevice: async (token) => { unregisteredDeviceToken = token; },
+};
+const auth = loadModule('auth', {
+  './client': client,
+  './notifications': notifications,
+  'expo-secure-store': secureStore,
+});
 const account = { id: '1', alias: 'test', email: 'test@example.test', ubicacionAceptada: true, avisoDisponibilidadAceptado: true };
 const session = (tokenAcceso, tokenRefresco, expires) => ({ tokenAcceso, tokenRefresco, accesoCaducaEn: expires, cuenta: account });
 const future = new Date(Date.now() + 600000).toISOString();
@@ -47,8 +56,10 @@ test('la sesión refresca una sola vez, conserva los consentimientos y cierra el
   assert.equal(auth.nextAccountScreen(), 'AvailabilityConsent');
   auth.saveAccountConsents({ ubicacionAceptada: false, avisoDisponibilidadAceptado: false });
   assert.equal(auth.nextAccountScreen(), 'LocationConsent');
+  await secureStore.setItemAsync('ghostmark_notification_token', 'ExponentPushToken[test]');
   await auth.signOut();
   assert.equal(closedToken, 'new-refresh');
+  assert.equal(unregisteredDeviceToken, 'ExponentPushToken[test]');
   assert.equal(storage.size, 0);
   await auth.saveSession(session('valid', 'old-refresh', future));
   await assert.rejects(client.request('/private'), (error) => error.status === 403);
