@@ -65,11 +65,14 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const isFocused = useIsFocused();
-  const [gameState, setGameState] = useState<GameSummary>();
+  const [snapshot, setSnapshot] = useState<{ game: GameSummary; checkedAt: number }>();
+  const gameState = snapshot?.game;
   const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<string>();
   const [zoneCount, setZoneCount] = useState<number>();
   const isMaster = gameState?.soyMaster ?? false;
+  const canInvite = snapshot && isMaster && snapshot.game.estado === "EN_INSCRIPCION"
+    && Date.parse(snapshot.game.inicioEn) > snapshot.checkedAt;
   const masterPlays = players?.some((player) => player.esMaster) ?? false;
   const canReviewSchedule = !isMaster || masterPlays;
   const canStart = (players?.length ?? 0) >= MIN_PLAYERS;
@@ -92,7 +95,7 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       if (!current) throw new Error("Partida no disponible");
       setError(undefined);
       setPlayers(list);
-      setGameState(current);
+      setSnapshot({ game: current, checkedAt: Date.now() });
       if (current.estado === "EN_JUEGO") showStarted(navigation, current);
       if (current.estado === "CANCELADA") navigation.replace("GameCancelled", { game: current });
     }).catch(() => {
@@ -125,6 +128,14 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       }
     } finally {
       setIsStarting(false);
+    }
+  }
+
+  function openFriends() {
+    if (gameState && Date.parse(gameState.inicioEn) > Date.now()) {
+      navigation.navigate("InviteFriends", { gameId, gameName: gameState.nombre });
+    } else {
+      setAttempt((value) => value + 1);
     }
   }
 
@@ -166,9 +177,22 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       {canReviewSchedule ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Schedule", { gameId })} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
         <Text style={styles.reviewText}>REVISAR MI HORARIO</Text>
       </Pressable> : null}
-      {isMaster ? <Pressable accessibilityLabel="Cambiar las zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("CreateGameZones", { editGameId: gameId })} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
-        <Text style={styles.reviewText}>{zoneCount === undefined ? "ZONAS SEGURAS" : `ZONAS SEGURAS · ${zoneCount}`}</Text>
-      </Pressable> : null}
+      {isMaster ? (
+        <View style={styles.masterActions}>
+          <Pressable accessibilityLabel="Cambiar las zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("CreateGameZones", { editGameId: gameId })} style={({ pressed }) => [styles.reviewButton, styles.masterAction, pressed && styles.pressed]}>
+            <Text style={styles.reviewText}>{zoneCount === undefined ? "ZONAS SEGURAS" : `ZONAS SEGURAS · ${zoneCount}`}</Text>
+          </Pressable>
+          {canInvite ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={openFriends}
+              style={({ pressed }) => [styles.reviewButton, styles.masterAction, pressed && styles.pressed]}
+            >
+              <Text style={styles.reviewText}>INVITAR A AMIGOS</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
       {isMaster ? <PrimaryButton disabled={isStarting || !canStart} onPress={start}>{isStarting ? "ARRANCANDO…" : "ARRANCAR YA"}</PrimaryButton> : null}
     </View>
   </View></Screen>;
@@ -195,6 +219,8 @@ const styles = StyleSheet.create({
   memberCount: { alignSelf: "center", backgroundColor: colors.textMuted, borderColor: colors.ink, borderRadius: 9, borderWidth: 1, bottom: 4, left: 108, paddingHorizontal: 12, paddingVertical: 4, position: "absolute" },
   memberCountText: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 12 },
   footer: { gap: 8, paddingBottom: 8, paddingHorizontal: 24, paddingTop: 6 },
+  masterActions: { flexDirection: "row", gap: 8 },
+  masterAction: { flex: 1 },
   reviewButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 3, boxShadow: `0px 4px 0px ${colors.ink}`, minHeight: 43, paddingHorizontal: 12, paddingVertical: 6 },
   reviewText: { alignSelf: "stretch", color: colors.text, ...bangers(18), lineHeight: 23, letterSpacing: 0.5, textAlign: "center" },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },

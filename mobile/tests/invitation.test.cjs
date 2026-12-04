@@ -81,23 +81,30 @@ test('consulta el contrato de la #48 con autenticación y propaga el 404', async
   await assert.rejects(api.getGameByCode(code), (error) => error instanceof client.ApiError && error.status === 404);
   client.setAccessToken(undefined);
 });
-test('el QR y copiar usan el enlace del servidor; ir a la partida abre la sala', async () => {
-  let copied, destination;
+test('Compartir usa el enlace del servidor y permite invitar a amigos o ir a la sala', async () => {
+  let copied, destination, invitations;
   const serverLink = 'ghostmark://unirse/23456789';
+  const openGame = { ...game, enlace: serverLink, inicioEn: new Date(Date.now() + 60_000).toISOString() };
   const { ShareGameScreen } = load('screens/ShareGameScreen.tsx', { ...common,
     '@expo/vector-icons': { Ionicons: 'Ionicons' },
     'expo-clipboard': { setStringAsync: async (value) => { copied = value; return true; } },
     'react-native-qrcode-svg': { __esModule: true, default: 'QRCode' },
   });
-  await mount(ShareGameScreen, { navigation: { replace: (...args) => { destination = args; } }, route: { params: { game: { ...game, enlace: serverLink } } } });
+  const navigation = {
+    navigate: (...args) => { invitations = args; },
+    replace: (...args) => { destination = args; },
+  };
+  await mount(ShareGameScreen, { navigation, route: { params: { game: openGame } } });
   assert.equal(tree.root.findByType('QRCode').props.value, serverLink);
   assert.equal(tree.root.findByType('GameWizardHeader').props.step, 5);
   const buttons = tree.root.findAllByType('Pressable');
-  assert.equal(buttons.length, 1, 'sin «Compartir invitación» (R9-5)');
+  assert.equal(buttons.length, 2);
   await act(async () => buttons[0].props.onPress());
   assert.equal(copied, serverLink);
+  act(() => buttons[1].props.onPress());
+  assert.deepEqual(invitations, ['InviteFriends', { gameId: game.id, gameName: game.nombre }]);
   act(() => tree.root.findByType('PrimaryButton').props.onPress());
-  assert.deepEqual(destination, ['WaitingRoom', { gameId: game.id, game: { ...game, enlace: serverLink } }]);
+  assert.deepEqual(destination, ['WaitingRoom', { gameId: game.id, game: openGame }]);
 });
 test('las reglas llevan al paso Misiones con la configuración elegida', async () => {
   let destination;
@@ -301,7 +308,7 @@ async function mountNavigator({ initialURL = null, signedIn = true, consentRoute
       notificationDestination: () => ({ screen: 'Home' }),
     },
   };
-  for (const screen of ['ApiStatus', 'AvailabilityConsent', 'CreateGameData', 'CreateGameRules', 'CreateGameMissions', 'CreateGameZones', 'ReviewAiMissions', 'GameInvitation', 'GameNorms', 'WaitingRoom', 'GameStarted', 'MissionCard', 'LifeCode', 'Eliminate', 'EliminationSuccess', 'GameCancelled', 'OutOfGame', 'ShareGame', 'ScanInvitation', 'Home', 'Friends', 'InvitationDetail', 'LocationConsent', 'Profile', 'SignIn', 'Schedule', 'Welcome', 'GameTab', 'SafeZonesMap', 'GameEnded', 'Wrapped', 'Caught', 'OpenDispute', 'Dispute', 'DisputeList', 'Feed', 'Report', 'ReportList']) {
+  for (const screen of ['ApiStatus', 'AvailabilityConsent', 'CreateGameData', 'CreateGameRules', 'CreateGameMissions', 'CreateGameZones', 'ReviewAiMissions', 'GameInvitation', 'GameNorms', 'WaitingRoom', 'GameStarted', 'MissionCard', 'LifeCode', 'Eliminate', 'EliminationSuccess', 'GameCancelled', 'OutOfGame', 'ShareGame', 'ScanInvitation', 'Home', 'Friends', 'InviteFriends', 'InvitationDetail', 'LocationConsent', 'Profile', 'SignIn', 'Schedule', 'Welcome', 'GameTab', 'SafeZonesMap', 'GameEnded', 'Wrapped', 'Caught', 'OpenDispute', 'Dispute', 'DisputeList', 'Feed', 'Report', 'ReportList']) {
     imports[`../screens/${screen}Screen`] = { [`${screen}Screen`]: () => null };
   }
   const { RootNavigator } = load('navigation/RootNavigator.tsx', imports);

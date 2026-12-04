@@ -7,6 +7,7 @@ export type RootStackParamList = {
   Profile: undefined;
   Home: { createdGame?: import("./game").GameSummary } | undefined;
   Friends: undefined;
+  InviteFriends: { gameId: string; gameName: string };
   InvitationDetail: { invitation: import("../api/game").GameInvitation };
   CreateGameData: undefined;
   CreateGameRules: { game: import("./game").GameDraft; startLabel: string; endLabel: string };

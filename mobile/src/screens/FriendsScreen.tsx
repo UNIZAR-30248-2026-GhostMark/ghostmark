@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { getMyInvitations, type GameInvitation } from "../api/game";
+import { FriendsList } from "../components/FriendsList";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
 import { bangers } from "../theme/bangers";
@@ -15,7 +16,6 @@ import { dateRange, inviterLabel, memberLabel } from "../utils/gameInvitations";
 type Props = NativeStackScreenProps<RootStackParamList, "Friends">;
 type LoadState = "loading" | "loaded" | "error";
 
-/** Pestaña Amigos (`b-amigos`): bandeja de invitaciones (15.4); la lista de amigos llega con la 15.3. */
 export function FriendsScreen({ navigation }: Props) {
   const [invitations, setInvitations] = useState<GameInvitation[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -41,7 +41,7 @@ export function FriendsScreen({ navigation }: Props) {
     setLater((ids) => ids.includes(id) ? ids.filter((value) => value !== id) : [...ids, id]);
   }
 
-  return <Screen padded={false}><View style={styles.screen}><ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+  return <Screen padded={false}><View style={styles.screen}><ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
     <Text style={styles.title}>AMIGOS</Text>
     {state === "loading" ? <View style={styles.center}><ActivityIndicator color={colors.lime} size="large" /><Text style={styles.loading}>CARGANDO INVITACIONES…</Text></View> : null}
     {state === "error" ? <View style={styles.center}><Text style={styles.error}>No hemos podido cargar tus invitaciones.</Text><PrimaryButton onPress={retry}>REINTENTAR</PrimaryButton></View> : null}
@@ -49,6 +49,7 @@ export function FriendsScreen({ navigation }: Props) {
     {state === "loaded" ? invitations.map((invitation) => later.includes(invitation.id)
       ? <Pressable accessibilityLabel={`Ver la invitación a ${invitation.nombre}`} accessibilityRole="button" key={invitation.id} onPress={() => toggleLater(invitation.id)} style={({ pressed }) => [styles.folded, pressed && styles.pressed]}><Text numberOfLines={1} style={styles.foldedText}>{invitation.nombre} · pendiente</Text><Ionicons color={colors.ink} name="chevron-down" size={20} /></Pressable>
       : <View key={invitation.id} style={styles.card}><Image source={require("../../assets/ghosts/fantasma-saluda.png")} style={styles.ghost} /><View style={styles.cardText}><Text style={styles.invite}>{inviterLabel(invitation.aliasInvitante)} te invita a {invitation.nombre}</Text><Text style={styles.details}>{dateRange(invitation.inicioEn, invitation.finEn)} · {memberLabel(invitation.numInscritos)}</Text><View style={styles.buttons}><Pressable accessibilityRole="button" onPress={() => navigation.navigate("InvitationDetail", { invitation })} style={({ pressed }) => [styles.join, pressed && styles.pressed]}><Text style={styles.joinText}>UNIRME</Text></Pressable><Pressable accessibilityRole="button" onPress={() => toggleLater(invitation.id)} style={({ pressed }) => [styles.later, pressed && styles.pressed]}><Text style={styles.laterText}>MÁS TARDE</Text></Pressable></View></View></View>) : null}
+    {focused ? <FriendsList /> : null}
   </ScrollView><BottomBar navigation={navigation} /></View></Screen>;
 }
 
