@@ -122,6 +122,7 @@ test('Amigos lista los alias debajo de la bandeja y permite añadir y quitar por
   await press('AÑADIR AMIGO', 'PrimaryButton');
   assert.ok(texts().includes('TUS AMIGOS · 2'));
   assert.ok(texts().includes('Lucia'));
+  assert.ok(texts().indexOf('Lucia') < texts().indexOf('Pablo'), 'la lista sigue en orden alfabético');
   assert.equal(tree.root.findAllByType('FormTextInput').length, 0);
 
   await press('Quitar a Pablo');
@@ -185,6 +186,25 @@ test('si la partida se cierra durante la selección, se muestra el error del ser
   await press('ENVIAR INVITACIONES', 'PrimaryButton');
   assert.ok(texts().includes('Solo se invita a una partida en inscripción'));
   assert.ok(!texts().includes('Invitaciones enviadas.'));
+});
+
+test('si un elegido ya no es amigo, no se invita a nadie, se vacía la selección y se recarga la lista', async () => {
+  const calls = [];
+  let lists = [[{ alias: 'Lucia' }, { alias: 'Pablo' }], [{ alias: 'Lucia' }]];
+  stubRequests((path, method, body) => {
+    calls.push([path, method, body]);
+    if (method === 'GET') return Response.json(lists.shift());
+    return Response.json({ codigo: 'NO_ES_AMIGO', detail: 'Pablo ya no está en tu lista de amigos' }, { status: 400 });
+  });
+  await mount(InviteFriendsScreen, { navigation: {}, route: { params: { gameId, gameName } } });
+  await press('Pablo');
+  await press('ENVIAR INVITACIONES', 'PrimaryButton');
+  assert.ok(texts().includes('Pablo ya no está en tu lista de amigos'));
+  assert.ok(!texts().includes('Invitaciones enviadas.'));
+  assert.equal(button('ENVIAR INVITACIONES', 'PrimaryButton').props.disabled, true);
+  assert.equal(button('Lucia').props.accessibilityState.checked, false);
+  assert.ok(!button('Pablo'));
+  assert.deepEqual(calls, [[friendsPath, 'GET', undefined], [invitesPath, 'POST', { aliases: ['Pablo'] }], [friendsPath, 'GET', undefined]]);
 });
 
 test('en la sala, solo el máster puede abrir la selección antes de la hora de inicio', async () => {

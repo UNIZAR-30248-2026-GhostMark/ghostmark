@@ -106,6 +106,17 @@ test('Compartir usa el enlace del servidor y permite invitar a amigos o ir a la 
   act(() => tree.root.findByType('PrimaryButton').props.onPress());
   assert.deepEqual(destination, ['WaitingRoom', { gameId: game.id, game: openGame }]);
 });
+test('Compartir no ofrece invitar a amigos después de la hora de inicio', async () => {
+  const startedGame = { ...game, enlace: 'ghostmark://unirse/23456789', inicioEn: new Date(Date.now() - 60_000).toISOString() };
+  const { ShareGameScreen } = load('screens/ShareGameScreen.tsx', { ...common,
+    '@expo/vector-icons': { Ionicons: 'Ionicons' },
+    'expo-clipboard': { setStringAsync: async () => true },
+    'react-native-qrcode-svg': { __esModule: true, default: 'QRCode' },
+  });
+  await mount(ShareGameScreen, { navigation: { navigate: () => assert.fail('no debe abrir la selección'), replace() {} }, route: { params: { game: startedGame } } });
+  const buttons = tree.root.findAllByType('Pressable');
+  assert.equal(buttons.length, 1, 'solo «COPIAR ENLACE»');
+});
 test('las reglas llevan al paso Misiones con la configuración elegida', async () => {
   let destination;
   const { CreateGameRulesScreen } = load('screens/CreateGameRulesScreen.tsx', common);

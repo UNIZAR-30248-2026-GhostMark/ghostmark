@@ -13,17 +13,19 @@ import { FormTextInput } from "./FormTextInput";
 import { FriendRow } from "./FriendRow";
 import { PrimaryButton } from "./PrimaryButton";
 
-export function FriendsList() {
+/** Lista de la pestaña Amigos; «AÑADIR» está arriba, junto al título (`b-amigos`), y abre aquí el formulario. */
+export function FriendsList({ formOpen = false, onFormOpenChange }: { formOpen?: boolean; onFormOpenChange?: (open: boolean) => void }) {
   const { friends, setFriends, status, reload } = useFriends();
-  const [showForm, setShowForm] = useState(false);
   const [alias, setAlias] = useState("");
   const [toRemove, setToRemove] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [addError, setAddError] = useState<string>();
   const [removeError, setRemoveError] = useState<string>();
 
-  function toggleForm() {
-    setShowForm(!showForm);
+  const [openedForm, setOpenedForm] = useState(formOpen);
+  if (openedForm !== formOpen) {
+    // Al abrir o cerrar el formulario desde «AÑADIR», empieza vacío.
+    setOpenedForm(formOpen);
     setAlias("");
     setAddError(undefined);
   }
@@ -42,7 +44,7 @@ export function FriendsList() {
       const friend = await addFriend(value);
       setFriends((items) => [...items.filter((item) => item.alias !== friend.alias), friend]
         .sort((a, b) => a.alias.localeCompare(b.alias, "es", { sensitivity: "base" })));
-      toggleForm();
+      onFormOpenChange?.(false);
     } catch (error) {
       setAddError(error instanceof ApiError ? error.message : "No hemos podido añadir al amigo. Inténtalo de nuevo.");
       if (error instanceof ApiError && error.code === "YA_ES_AMIGO") reload();
@@ -72,15 +74,6 @@ export function FriendsList() {
         <Text accessibilityRole="header" style={styles.title}>
           {status === "loaded" ? `TUS AMIGOS · ${friends.length}` : "TUS AMIGOS"}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          disabled={busy || status !== "loaded"}
-          onPress={toggleForm}
-          style={({ pressed }) => [styles.add, (pressed || busy || status !== "loaded") && styles.muted]}
-        >
-          <Ionicons color={colors.ink} name={showForm ? "close" : "person-add-outline"} size={18} />
-          <Text style={styles.addLabel}>{showForm ? "CANCELAR" : "AÑADIR"}</Text>
-        </Pressable>
       </View>
       {status === "loading" ? <ActivityIndicator accessibilityLabel="Cargando amigos" color={colors.lime} /> : null}
       {status === "error" ? (
@@ -89,7 +82,7 @@ export function FriendsList() {
           <PrimaryButton onPress={reload}>REINTENTAR</PrimaryButton>
         </View>
       ) : null}
-      {showForm ? (
+      {formOpen ? (
         <View style={styles.section}>
           <FormTextInput
             accessibilityLabel="Alias del amigo"
@@ -141,8 +134,6 @@ const styles = StyleSheet.create({
   section: { gap: 12 },
   header: { alignItems: "center", flexDirection: "row", gap: 10, justifyContent: "space-between" },
   title: { color: colors.text, flex: 1, ...bangers(25) },
-  add: { alignItems: "center", backgroundColor: colors.lime, borderColor: colors.ink, borderRadius: 11, borderWidth: 2, flexDirection: "row", gap: 7, minHeight: 44, paddingHorizontal: 10 },
-  addLabel: { color: colors.ink, ...bangers(18) },
   muted: { opacity: 0.6 },
   remove: { alignItems: "center", justifyContent: "center", minHeight: 44, minWidth: 44 },
   error: { color: colors.danger, fontFamily: "ZenMaruBold", fontSize: 14 },

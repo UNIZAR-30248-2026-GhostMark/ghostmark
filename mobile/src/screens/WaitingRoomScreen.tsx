@@ -177,22 +177,12 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       {canReviewSchedule ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Schedule", { gameId })} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
         <Text style={styles.reviewText}>REVISAR MI HORARIO</Text>
       </Pressable> : null}
-      {isMaster ? (
-        <View style={styles.masterActions}>
-          <Pressable accessibilityLabel="Cambiar las zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("CreateGameZones", { editGameId: gameId })} style={({ pressed }) => [styles.reviewButton, styles.masterAction, pressed && styles.pressed]}>
-            <Text style={styles.reviewText}>{zoneCount === undefined ? "ZONAS SEGURAS" : `ZONAS SEGURAS · ${zoneCount}`}</Text>
-          </Pressable>
-          {canInvite ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={openFriends}
-              style={({ pressed }) => [styles.reviewButton, styles.masterAction, pressed && styles.pressed]}
-            >
-              <Text style={styles.reviewText}>INVITAR A AMIGOS</Text>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
+      {isMaster ? <Pressable accessibilityLabel="Cambiar las zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("CreateGameZones", { editGameId: gameId })} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
+        <Text style={styles.reviewText}>{zoneCount === undefined ? "ZONAS SEGURAS" : `ZONAS SEGURAS · ${zoneCount}`}</Text>
+      </Pressable> : null}
+      {canInvite ? <Pressable accessibilityRole="button" onPress={openFriends} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
+        <Text style={styles.reviewText}>INVITAR A AMIGOS</Text>
+      </Pressable> : null}
       {isMaster ? <PrimaryButton disabled={isStarting || !canStart} onPress={start}>{isStarting ? "ARRANCANDO…" : "ARRANCAR YA"}</PrimaryButton> : null}
     </View>
   </View></Screen>;
@@ -219,8 +209,6 @@ const styles = StyleSheet.create({
   memberCount: { alignSelf: "center", backgroundColor: colors.textMuted, borderColor: colors.ink, borderRadius: 9, borderWidth: 1, bottom: 4, left: 108, paddingHorizontal: 12, paddingVertical: 4, position: "absolute" },
   memberCountText: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 12 },
   footer: { gap: 8, paddingBottom: 8, paddingHorizontal: 24, paddingTop: 6 },
-  masterActions: { flexDirection: "row", gap: 8 },
-  masterAction: { flex: 1 },
   reviewButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 12, borderWidth: 3, boxShadow: `0px 4px 0px ${colors.ink}`, minHeight: 43, paddingHorizontal: 12, paddingVertical: 6 },
   reviewText: { alignSelf: "stretch", color: colors.text, ...bangers(18), lineHeight: 23, letterSpacing: 0.5, textAlign: "center" },
   pressed: { opacity: 0.8, transform: [{ scale: 0.98 }] },
