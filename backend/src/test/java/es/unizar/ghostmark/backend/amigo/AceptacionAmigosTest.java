@@ -11,6 +11,7 @@ import es.unizar.ghostmark.backend.TestcontainersConfiguration;
 import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -92,6 +93,27 @@ class AceptacionAmigosTest {
                     .body("[0].numInscritos", equalTo(1));
         }
         peticion(inscrito).get(BANDEJA).then().statusCode(200).body("", hasSize(0));
+    }
+
+    @Test
+    void criterio2PasadaLaHoraDeArranqueNoSeInvitaYLaInvitacionSaleDeLaBandeja() {
+        Persona master = registrar();
+        Persona invitada = registrar();
+        Persona tarde = registrar();
+        Partida partida = crear(master);
+        anadir(master, invitada);
+        anadir(master, tarde);
+        invitar(master, partida, invitada).then().statusCode(204);
+        peticion(invitada).get(BANDEJA).then().statusCode(200).body("", hasSize(1));
+
+        // Sigue en inscripción, pero su hora de arranque ya ha pasado (R12-102)
+        jdbc.update("update partida set inicio_en = ? where id = ?",
+                Timestamp.from(Instant.now().minus(Duration.ofMinutes(1))), partida.id());
+
+        peticion(invitada).get(BANDEJA).then().statusCode(200).body("", hasSize(0));
+        invitar(master, partida, tarde).then().statusCode(409)
+                .body("codigo", equalTo("PARTIDA_NO_ABIERTA"));
+        peticion(tarde).get(BANDEJA).then().statusCode(200).body("", hasSize(0));
     }
 
     @Test
