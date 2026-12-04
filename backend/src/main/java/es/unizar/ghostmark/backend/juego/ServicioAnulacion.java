@@ -76,6 +76,9 @@ public class ServicioAnulacion {
         boolean cazadorVivo = jugadores.obtener(partidaId, cazadorId)
                 .map(estado -> "VIVO".equals(estado.estado())).orElse(false);
         UUID cazadorConMision = cazadorVivo ? cazadorId : null;
+        final List<Map<String, Object>> anteriores = jdbc.queryForList("select inscripcion_id,"
+                + " objetivo_id from jugador_partida where partida_id = ? and estado = 'VIVO'"
+                + " order by inscripcion_id", partidaId);
         List<UUID> orden = ciclo.formarEvitando(jugadores.idsVivos(partidaId),
                 cazadorConMision, new LinkedHashSet<>(revividos));
         jugadores.fijarCiclo(partidaId, orden);
@@ -87,6 +90,13 @@ public class ServicioAnulacion {
         datos.put("anuladas", anuladas.stream().map(a -> a.eventoId().toString()).toList());
         datos.put("revividos", revividos.stream().map(UUID::toString).toList());
         datos.put("orden", orden.stream().map(UUID::toString).toList());
+        datos.put("objetivosAnteriores", anteriores.stream().map(fila -> {
+            Map<String, Object> par = new LinkedHashMap<>();
+            par.put("inscripcionId", fila.get("inscripcion_id").toString());
+            par.put("objetivoId", fila.get("objetivo_id") == null ? null
+                    : fila.get("objetivo_id").toString());
+            return par;
+        }).toList());
         datos.put("misiones", nuevas.stream().map(n -> Map.of(
                 "inscripcionId", n.inscripcionId().toString(),
                 "misionId", n.misionId().toString())).toList());

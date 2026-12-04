@@ -2,3 +2,5 @@
 JWT_SECRETO: "test-secreto-de-al-menos-32-bytes-123456"
 # Los tests usan el generador de misiones simulado, sin llamadas a Gemini (R11-32).
 GENERADOR_SIMULADO: true
+# Los tests guardan los avisos en memoria, sin llamar a Expo.
+AVISOS_SIMULADOS: true
