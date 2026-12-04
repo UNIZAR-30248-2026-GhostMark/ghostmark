@@ -119,7 +119,7 @@ export function ProfileScreen({ navigation }: Props) {
 
         <View style={styles.bottomBar}>
           <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Home")} style={({ pressed }) => [styles.navItem, pressed && styles.pressed]}><Ionicons color={colors.textMuted} name="game-controller-outline" size={19} /><Text style={styles.navText}>Partidas</Text></Pressable>
-          <View style={styles.navItem}><Ionicons color={colors.textMuted} name="people-outline" size={19} /><Text style={styles.navText}>Amigos</Text></View>
+          <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Friends")} style={({ pressed }) => [styles.navItem, pressed && styles.pressed]}><Ionicons color={colors.textMuted} name="people-outline" size={19} /><Text style={styles.navText}>Amigos</Text></Pressable>
           <View style={[styles.navItem, styles.navItemActive]}><Ionicons color={colors.ink} name="person-circle-outline" size={20} /><Text style={[styles.navText, styles.navTextActive]}>Perfil</Text></View>
         </View>
       </View>

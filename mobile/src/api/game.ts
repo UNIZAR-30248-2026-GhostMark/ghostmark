@@ -2,6 +2,17 @@ import { request } from "./client";
 import type { AiMission, AiMissionStatus, Dispute, DisputeType, Game, GameConfiguration, GameSummary, MissionBatch, MissionType, PublicGame, SafeZone } from "../types/game";
 import type { ZoneResult } from "../utils/zoneCheck";
 
+export type GameInvitation = {
+  id: string;
+  nombre: string;
+  aliasInvitante: string | null;
+  codigoInvitacion: string;
+  inicioEn: string;
+  finEn: string;
+  numInscritos: number;
+  creadaEn: string;
+};
+
 export type MissionCard = {
   estado: "VIVO" | "ELIMINADO";
   aliasObjetivo: string | null;
@@ -43,6 +54,11 @@ export function changeMissionType(gameId: string, tipoMisiones: MissionType) {
 
 export function getMyGames() {
   return request<GameSummary[]>("/api/v1/cuentas/yo/partidas");
+}
+
+/** Invitaciones todavía válidas: el servidor excluye partidas que ya no admiten inscripción. */
+export function getMyInvitations() {
+  return request<GameInvitation[]>("/api/v1/cuentas/yo/invitaciones");
 }
 
 export function startGame(gameId: string) {
