@@ -65,7 +65,7 @@ La partida tiene que empezar al menos 15 minutos después de crearla y terminar 
 ### 2.2 Reglas
 
 - **Yo también juego.** Activado, juegas como uno más y la app no te enseña nada que no te toque como jugador; desactivado, solo diriges la partida.
-- **Permitir entradas tardías.** Queda guardado con la partida; por ahora nadie puede unirse una vez empezada.
+- **Permitir entradas tardías.** Activado, se puede unir gente con el QR o el enlace aunque la partida ya haya empezado ([apartado 3.6](#36-unirse-a-una-partida-empezada)); desactivado, nadie entra una vez empezada.
 - **Plazo para resolver disputas.** 2, 6, 12 o 24 horas; por defecto, 12.
 
 Pulsa «Siguiente».
@@ -125,7 +125,7 @@ Las dos formas llevan a la misma pantalla: el nombre de la partida, su estado, e
 2. Lee las cuatro normas de la partida: sin contacto físico, sin objetos que simulen armas, zonas y horarios seguros, y puedes abandonar cuando quieras.
 3. Pulsa «Acepto y me uno». Solo entonces quedas inscrito; si vuelves atrás sin pulsarlo, no te apuntas.
 
-Si ya estabas inscrito, la app te lo dice y te ofrece «Ir a mis partidas». Si la partida ya ha empezado o se ha cancelado, no te deja unirte.
+Si ya estabas inscrito, la app te lo dice y te ofrece «Ir a mis partidas». Si la partida se ha cancelado, o ya ha empezado y no admite entradas tardías, no te deja unirte.
 
 <img src="img/unirse-normas.png" alt="Normas de la partida" width="250">
 
@@ -142,6 +142,20 @@ Al unirte, la partida copia tu horario lectivo de la cuenta. En la sala, «Revis
 ### 3.5 Varias partidas a la vez
 
 Puedes estar en varias partidas a la vez, aunque coincidan en fechas. Cada una aparece en Inicio con su estado y tiene su propia inscripción y su propio horario.
+
+### 3.6 Unirse a una partida empezada
+
+Si el máster permitió las entradas tardías, puedes unirte con el QR o el enlace mientras la partida siga en juego.
+
+1. La invitación sale con la etiqueta «En juego» y el aviso «Ya ha empezado, pero admite entradas: entrarás en la cadena con una misión de la biblioteca».
+2. Pulsa «Ver normas» y después «Acepto y me uno».
+3. No pasas por la sala de espera: se abre tu carta y se revela tu objetivo, como al empezar la partida. «Atrás» te lleva a Inicio.
+
+Entras en la cadena en un sitio al azar: un jugador vivo pasa a perseguirte y tú te quedas con el objetivo que tenía él. Los demás siguen con el suyo. Tu misión sale de la biblioteca de GhostMark, aunque la partida use misiones de la IA, y el máster no la revisa. Tu horario en la partida es el de tu cuenta y ya no se puede cambiar.
+
+Si la partida no admite entradas, la invitación dice «¡Llegas tarde!» y «No admite jugadores nuevos. Pídele al máster que te avise de la próxima».
+
+<img src="img/unirse-en-juego.png" alt="Invitación «En juego» que admite entradas" width="250"> <img src="img/unirse-llegas-tarde.png" alt="«¡Llegas tarde!» en una partida que no admite entradas" width="250">
 
 ## 4. Arranque y cancelación
 
