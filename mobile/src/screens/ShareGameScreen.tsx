@@ -18,6 +18,9 @@ export function ShareGameScreen({ navigation, route }: Props) {
   const { game } = route.params;
   // El enlace es el que devuelve el servidor (OpenAPI, `Partida.enlace`); la app no lo construye.
   const link = game.enlace;
+  const [checkedAt, setCheckedAt] = useState(Date.now);
+  const deadline = Date.parse(game.inicioEn);
+  const canInvite = game.estado === "EN_INSCRIPCION" && deadline > checkedAt;
   const { height, width } = useWindowDimensions();
   // Esta pantalla no necesita desplazamiento: adapta el QR al alto disponible para mostrar
   // código y los dos botones de salida en la primera vista, también en móviles pequeños.
@@ -33,6 +36,15 @@ export function ShareGameScreen({ navigation, route }: Props) {
     }
   }
 
+  function openFriends() {
+    const now = Date.now();
+    if (deadline > now) {
+      navigation.navigate("InviteFriends", { gameId: game.id, gameName: game.nombre });
+    } else {
+      setCheckedAt(now);
+      setMessage("Solo se puede invitar antes del inicio de la partida.");
+    }
+  }
 
   return (
     <Screen>
@@ -54,10 +66,22 @@ export function ShareGameScreen({ navigation, route }: Props) {
         {message ? <Text accessibilityLiveRegion="polite" style={styles.message}>{message}</Text> : null}
       </View>
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" onPress={copyLink} style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}>
-          <Ionicons name="link-outline" size={25} color={colors.text} />
-          <Text style={styles.copyLabel}>COPIAR ENLACE</Text>
-        </Pressable>
+        <View style={styles.sharingActions}>
+          <Pressable accessibilityRole="button" onPress={copyLink} style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}>
+            <Ionicons name="link-outline" size={22} color={colors.text} />
+            <Text style={styles.copyLabel}>COPIAR ENLACE</Text>
+          </Pressable>
+          {canInvite ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={openFriends}
+              style={({ pressed }) => [styles.copyButton, pressed && styles.pressed]}
+            >
+              <Ionicons name="people-outline" size={22} color={colors.text} />
+              <Text style={styles.copyLabel}>INVITAR A AMIGOS</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <PrimaryButton onPress={() => navigation.replace("WaitingRoom", { gameId: game.id, game })}>IR A LA PARTIDA</PrimaryButton>
       </View>
     </Screen>
@@ -75,7 +99,8 @@ const styles = StyleSheet.create({
   link: { color: colors.textMuted, fontFamily: "ZenMaru", fontSize: 11, marginTop: 5, textAlign: "center" },
   message: { color: colors.text, fontFamily: "ZenMaruBold", fontSize: 12, textAlign: "center" },
   actions: { gap: 9, paddingTop: 8, paddingBottom: 2 },
-  copyButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 13, borderWidth: 3, flexDirection: "row", gap: 9, justifyContent: "center", minHeight: 47 },
-  copyLabel: { color: colors.text, ...bangers(19), textAlign: "center" },
+  sharingActions: { flexDirection: "row", gap: 8 },
+  copyButton: { flex: 1, alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 13, borderWidth: 3, flexDirection: "row", gap: 5, justifyContent: "center", minHeight: 47, paddingHorizontal: 5, paddingVertical: 4 },
+  copyLabel: { color: colors.text, flexShrink: 1, ...bangers(18), textAlign: "center" },
   pressed: { opacity: 0.75 },
 });

@@ -35,6 +35,7 @@ function imports(api) {
     '@react-navigation/native': { useIsFocused: () => true },
     '../api/game': api,
     '../api/client': { ApiError },
+    '../components/FriendsList': { FriendsList: 'FriendsList' },
     '../components/PrimaryButton': { PrimaryButton: 'PrimaryButton' },
     '../components/Screen': { Screen: 'Screen' },
     '../theme/bangers': { bangers: (fontSize) => ({ fontSize }) },

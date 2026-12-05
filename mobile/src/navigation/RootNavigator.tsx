@@ -13,6 +13,7 @@ import { CreateGameMissionsScreen } from "../screens/CreateGameMissionsScreen";
 import { CreateGameZonesScreen } from "../screens/CreateGameZonesScreen";
 import { ReviewAiMissionsScreen } from "../screens/ReviewAiMissionsScreen";
 import { FriendsScreen } from "../screens/FriendsScreen";
+import { InviteFriendsScreen } from "../screens/InviteFriendsScreen";
 import { GameInvitationScreen } from "../screens/GameInvitationScreen";
 import { InvitationDetailScreen } from "../screens/InvitationDetailScreen";
 import { GameCancelledScreen } from "../screens/GameCancelledScreen";
@@ -171,6 +172,7 @@ export function RootNavigator() {
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="Home" component={HomeScreen} />
         <Stack.Screen name="Friends" component={FriendsScreen} />
+        <Stack.Screen name="InviteFriends" component={InviteFriendsScreen} />
         <Stack.Screen name="InvitationDetail" component={InvitationDetailScreen} />
         <Stack.Screen name="CreateGameData" component={CreateGameDataScreen} />
         <Stack.Screen name="CreateGameRules" component={CreateGameRulesScreen} />

@@ -65,11 +65,14 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const isFocused = useIsFocused();
-  const [gameState, setGameState] = useState<GameSummary>();
+  const [snapshot, setSnapshot] = useState<{ game: GameSummary; checkedAt: number }>();
+  const gameState = snapshot?.game;
   const [isStarting, setIsStarting] = useState(false);
   const [startError, setStartError] = useState<string>();
   const [zoneCount, setZoneCount] = useState<number>();
   const isMaster = gameState?.soyMaster ?? false;
+  const canInvite = snapshot && isMaster && snapshot.game.estado === "EN_INSCRIPCION"
+    && Date.parse(snapshot.game.inicioEn) > snapshot.checkedAt;
   const masterPlays = players?.some((player) => player.esMaster) ?? false;
   const canReviewSchedule = !isMaster || masterPlays;
   const canStart = (players?.length ?? 0) >= MIN_PLAYERS;
@@ -92,7 +95,7 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       if (!current) throw new Error("Partida no disponible");
       setError(undefined);
       setPlayers(list);
-      setGameState(current);
+      setSnapshot({ game: current, checkedAt: Date.now() });
       if (current.estado === "EN_JUEGO") showStarted(navigation, current);
       if (current.estado === "CANCELADA") navigation.replace("GameCancelled", { game: current });
     }).catch(() => {
@@ -125,6 +128,14 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       }
     } finally {
       setIsStarting(false);
+    }
+  }
+
+  function openFriends() {
+    if (gameState && Date.parse(gameState.inicioEn) > Date.now()) {
+      navigation.navigate("InviteFriends", { gameId, gameName: gameState.nombre });
+    } else {
+      setAttempt((value) => value + 1);
     }
   }
 
@@ -168,6 +179,9 @@ export function WaitingRoomScreen({ navigation, route }: Props) {
       </Pressable> : null}
       {isMaster ? <Pressable accessibilityLabel="Cambiar las zonas seguras" accessibilityRole="button" onPress={() => navigation.navigate("CreateGameZones", { editGameId: gameId })} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
         <Text style={styles.reviewText}>{zoneCount === undefined ? "ZONAS SEGURAS" : `ZONAS SEGURAS · ${zoneCount}`}</Text>
+      </Pressable> : null}
+      {canInvite ? <Pressable accessibilityRole="button" onPress={openFriends} style={({ pressed }) => [styles.reviewButton, pressed && styles.pressed]}>
+        <Text style={styles.reviewText}>INVITAR A AMIGOS</Text>
       </Pressable> : null}
       {isMaster ? <PrimaryButton disabled={isStarting || !canStart} onPress={start}>{isStarting ? "ARRANCANDO…" : "ARRANCAR YA"}</PrimaryButton> : null}
     </View>
