@@ -108,6 +108,27 @@ class AceptacionEntradaTardiaTest {
     }
 
     @Test
+    void criterio2LaPosicionDelRecienLlegadoSeSorteaEntreLosCazadores() {
+        // Con 3 cazadores posibles, que salga siempre el mismo en 12 partidas: 3 · (1/3)^12.
+        Set<Integer> elegidos = new HashSet<>();
+        for (int vez = 0; vez < 12; vez++) {
+            Mesa mesa = preparar(true, "BIBLIOTECA");
+            arrancar(mesa);
+            Persona nuevo = registrar();
+
+            inscribir(nuevo, mesa).then().statusCode(201);
+
+            Map<String, String> despues = objetivos(mesa, mesa.jugadores());
+            for (int i = 0; i < mesa.jugadores().size(); i++) {
+                if (nuevo.alias().equals(despues.get(mesa.jugadores().get(i).alias()))) {
+                    elegidos.add(i);
+                }
+            }
+        }
+        assertTrue(elegidos.size() > 1, "Siempre persigue al recién llegado el mismo jugador");
+    }
+
+    @Test
     void criterio3InclusoConIaElRecienLlegadoRecibeUnaMisionDeBibliotecaSinRevision() {
         Mesa mesa = preparar(true, "IA");
         String propuesta = peticion(mesa.master()).body(Map.of("contexto", "Campus"))
