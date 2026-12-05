@@ -143,9 +143,11 @@ class AvisosTest {
         arrancar(mesa);
 
         assertEquals(ordenados(moviles), ordenados(destinos("PARTIDA_ARRANCADA", mesa)));
+        List<String> secretos = datosPrivadosDeJugadores(mesa);
         avisosDe(mesa).forEach(aviso -> {
             assertEquals("La partida ha empezado", aviso.titulo());
             assertTrue(aviso.texto().startsWith("Avisos "));
+            comprobarTextoSinSecretos(aviso, secretos);
         });
         carta(sinMovil, mesa).then().statusCode(200).body("estado", equalTo("VIVO"));
     }

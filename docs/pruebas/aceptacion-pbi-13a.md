@@ -25,7 +25,7 @@ sistema y comprueban el registro del dispositivo y la navegación.
 | 3 | Plazo próximo | `laTareaAvisaUnaHoraAntesDelPlazoAlMasterOAlArbitroSorteado` comprueba que el aviso llega una hora antes, una vez por plazo y al árbitro que corresponda |
 | 3 | Misiones de IA | `lasMisionesPendientesDeRevisionAvisanSoloAlMasterAlGenerarse` comprueba que al generar una tanda con propuestas se avisa al máster |
 | 3 | Reportes | `cualquierReporteAvisaAlMaster` comprueba el aviso al máster tras cada reporte de misión o de conducta |
-| 4 | Destinatarios y privacidad | `AvisosTest` comprueba los destinatarios y el contenido de navegación. Los casos de disputas, cierre, expulsión, misiones de IA y reportes comprueban que los mensajes no revelan datos privados |
+| 4 | Destinatarios y privacidad | `AvisosTest` comprueba los destinatarios y el contenido de navegación. Los casos de arranque, disputas, cierre, expulsión, misiones de IA y reportes comprueban que los mensajes no revelan datos privados |
 | 4 | Permiso denegado | `notification-service.test.cjs` comprueba que no se registra el móvil. `invitation.test.cjs` comprueba que se puede entrar en Inicio y abrir una partida por invitación. `AvisosTest` comprueba que se puede consultar la carta sin registrar el dispositivo |
 | 5 | Borrado de cuenta | `borrarLaCuentaBorraSusMoviles` comprueba que se eliminan los dos identificadores de la cuenta y se conserva el de otra cuenta |
 
