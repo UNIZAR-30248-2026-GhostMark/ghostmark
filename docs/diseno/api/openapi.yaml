@@ -1197,7 +1197,7 @@ components:
   schemas:
     Carta:
       type: object
-      required: [estado, aliasObjetivo, mision, eliminaciones, intentosRestantes, bloqueadoHasta, noDisponible, bloqueadoPorDisputa, disputarHasta]
+      required: [estado, aliasObjetivo, mision, eliminaciones, intentosRestantes, bloqueadoHasta, noDisponible, bloqueadoPorDisputa, disputarHasta, disputaAbierta, disputasPorArbitrar]
       properties:
         estado: { type: string, enum: [VIVO, ELIMINADO] }
         aliasObjetivo: { type: [string, 'null'], description: 'Nulo si el objetivo borró su cuenta («cuenta eliminada»), si el jugador está eliminado o si es el único vivo' }
@@ -1228,6 +1228,8 @@ components:
           description: >-
             Solo con el jugador eliminado: hasta cuándo puede disputar su eliminación (10 minutos desde ella). Nulo si ya
             ha vencido, si ya la ha disputado, si la eliminación fue por una disputa o si el jugador está vivo
+        disputaAbierta: { $ref: '#/components/schemas/DisputaAbierta' }
+        disputasPorArbitrar: { $ref: '#/components/schemas/DisputasPorArbitrar' }
     NoDisponible:
       type: object
       description: >-
@@ -1326,6 +1328,9 @@ components:
       properties:
         aliasVictima: { type: [string, 'null'], description: Nulo si la víctima borró su cuenta }
         carta: { $ref: '#/components/schemas/Carta' }
+    DisputaAbierta:
+      type: boolean
+      description: Verdadero si quien llama es el cazador o la víctima de una disputa abierta de esta partida y no la ha abandonado ni lo han expulsado
     DisputasPorArbitrar:
       type: integer
       minimum: 0
@@ -1570,7 +1575,7 @@ components:
     PartidaResumen:
       description: Tarjeta de la pestaña «Partidas»
       type: object
-      required: [id, nombre, estado, inicioEn, finEn, soyMaster, soyJugador, miEstado, numInscritos, motivoCancelacion, resultado, disputasPorArbitrar, reportesSinVer]
+      required: [id, nombre, estado, inicioEn, finEn, soyMaster, soyJugador, miEstado, numInscritos, motivoCancelacion, resultado, disputaAbierta, disputasPorArbitrar, reportesSinVer]
       properties:
         id: { type: string, format: uuid }
         nombre: { type: string }
@@ -1590,6 +1595,7 @@ components:
           enum: [POCOS_JUGADORES, MASTER_SIN_CUENTA, null]
           description: Solo en una partida `CANCELADA`, el motivo de su evento `PARTIDA_CANCELADA`; nulo en los demás estados
         resultado: { $ref: '#/components/schemas/ResultadoPartida' }
+        disputaAbierta: { $ref: '#/components/schemas/DisputaAbierta' }
         disputasPorArbitrar: { $ref: '#/components/schemas/DisputasPorArbitrar' }
         reportesSinVer: { $ref: '#/components/schemas/ReportesSinVer' }
     ResultadoPartida:

@@ -64,9 +64,20 @@ class ArbitrajeTest {
         Persona cazador = mesa.jugadores().getFirst();
         UUID cazadorId = inscrito(mesa, cazador);
         UUID victima = objetivo(cazadorId);
+        Persona objetivo = persona(mesa, victima);
+        Persona ajeno = mesa.jugadores().stream()
+                .filter(jugador -> !jugador.equals(cazador) && !jugador.equals(objetivo))
+                .findFirst().orElseThrow();
         UUID disputa = abrirNegativa(cazador, mesa);
         assertNull(arbitroActual(disputa));
         assertEquals(1, contador(mesa.master(), mesa));
+        comprobarIndicadoresLista(mesa.master(), mesa, false, 1);
+        comprobarIndicadores(cazador, mesa, true, 0);
+        comprobarIndicadores(objetivo, mesa, true, 0);
+        comprobarIndicadores(ajeno, mesa, false, 0);
+        given().port(puerto).auth().oauth2(cazador.token())
+                .get("/api/v1/partidas/{id}/yo/carta", mesa.id()).then().statusCode(200)
+                .body("bloqueadoPorDisputa", equalTo(false));
 
         decidir(mesa.master(), mesa, disputa, "VICTIMA").then().statusCode(200)
                 .body("estado", equalTo("RESUELTA"))
@@ -74,6 +85,9 @@ class ArbitrajeTest {
                 .body("resueltaPor", equalTo("MASTER"));
         assertEquals(1, eventos(mesa, "DISPUTA_RESUELTA"));
         assertEquals(0, contador(mesa.master(), mesa));
+        comprobarIndicadoresLista(mesa.master(), mesa, false, 0);
+        comprobarIndicadores(cazador, mesa, false, 0);
+        comprobarIndicadores(objetivo, mesa, false, 0);
         assertEquals("VIVO", estado(victima));
         assertEquals(victima, objetivo(cazadorId));
         decidir(mesa.master(), mesa, disputa, "CAZADOR").then().statusCode(409)
@@ -115,8 +129,11 @@ class ArbitrajeTest {
                 .body("codigo", equalTo("NO_ES_ARBITRO"));
         Persona sorteado = persona(mesa, elegido);
         assertEquals(1, contador(sorteado, mesa));
+        comprobarIndicadores(mesa.master(), mesa, true, 0);
+        comprobarIndicadores(sorteado, mesa, false, 1);
         decidir(sorteado, mesa, disputa, "VICTIMA").then().statusCode(200)
                 .body("resueltaPor", equalTo("SORTEADO"));
+        comprobarIndicadores(sorteado, mesa, false, 0);
     }
 
     @Test
@@ -218,9 +235,44 @@ class ArbitrajeTest {
         UUID victimaId = objetivo(inscrito(mesa, cazador));
         eliminar(cazador, mesa, victimaId, "FUERA").then().statusCode(200);
 
-        abrir(persona(mesa, victimaId), mesa, "ELIMINACION", "No fue limpio.")
+        Persona victima = persona(mesa, victimaId);
+        abrir(victima, mesa, "ELIMINACION", "No fue limpio.")
                 .then().statusCode(201).body("estado", equalTo("ABIERTA"));
         assertEquals(1, contador(mesa.master(), mesa));
+        comprobarIndicadores(cazador, mesa, true, 0);
+        comprobarIndicadores(victima, mesa, true, 0);
+    }
+
+    @Test
+    void aQuienSeFueNoSeLeMarcaUnaDisputaQueYaNoPuedeVer() {
+        Mesa mesa = preparar(false, 4);
+        Persona cazador = mesa.jugadores().getFirst();
+        UUID victimaId = objetivo(inscrito(mesa, cazador));
+        eliminar(cazador, mesa, victimaId, "FUERA").then().statusCode(200);
+        given().port(puerto).auth().oauth2(cazador.token())
+                .post("/api/v1/partidas/{id}/abandono", mesa.id()).then().statusCode(204);
+        Persona victima = persona(mesa, victimaId);
+        abrir(victima, mesa, "ELIMINACION", "No fue limpio.").then().statusCode(201);
+
+        comprobarIndicadoresLista(cazador, mesa, false, 0);
+        comprobarIndicadores(victima, mesa, true, 0);
+        comprobarIndicadoresLista(mesa.master(), mesa, false, 1);
+    }
+
+    @Test
+    void unEliminadoSorteadoComoArbitroTambienLoVeEnLaCarta() {
+        Mesa mesa = preparar(true, 3);
+        Persona cazador = mesa.jugadores().stream()
+                .filter(jugador -> !jugador.equals(mesa.master())
+                        && !objetivo(inscrito(mesa, jugador))
+                                .equals(inscrito(mesa, mesa.master())))
+                .findFirst().orElseThrow();
+        UUID eliminado = objetivo(inscrito(mesa, cazador));
+        eliminar(cazador, mesa, eliminado, "FUERA").then().statusCode(200);
+        UUID disputa = abrirNegativa(mesa.master(), mesa);
+
+        assertEquals(eliminado, arbitroActual(disputa));
+        comprobarIndicadores(persona(mesa, eliminado), mesa, false, 1);
     }
 
     private Mesa preparar(boolean masterJuega, int numJugadores) {
@@ -292,6 +344,24 @@ class ArbitrajeTest {
         return given().port(puerto).auth().oauth2(persona.token())
                 .get("/api/v1/partidas/{id}", mesa.id())
                 .then().statusCode(200).extract().path("disputasPorArbitrar");
+    }
+
+    private void comprobarIndicadores(Persona persona, Mesa mesa, boolean abierta,
+            int porArbitrar) {
+        comprobarIndicadoresLista(persona, mesa, abierta, porArbitrar);
+        given().port(puerto).auth().oauth2(persona.token())
+                .get("/api/v1/partidas/{id}/yo/carta", mesa.id()).then().statusCode(200)
+                .body("disputaAbierta", equalTo(abierta))
+                .body("disputasPorArbitrar", equalTo(porArbitrar));
+    }
+
+    private void comprobarIndicadoresLista(Persona persona, Mesa mesa, boolean abierta,
+            int porArbitrar) {
+        given().port(puerto).auth().oauth2(persona.token())
+                .get("/api/v1/cuentas/yo/partidas").then().statusCode(200)
+                .rootPath("find { it.id == '" + mesa.id() + "' }")
+                .body("disputaAbierta", equalTo(abierta))
+                .body("disputasPorArbitrar", equalTo(porArbitrar));
     }
 
     private UUID inscrito(Mesa mesa, Persona persona) {

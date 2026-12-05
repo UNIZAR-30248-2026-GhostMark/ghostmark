@@ -2,6 +2,7 @@ package es.unizar.ghostmark.backend.partida;
 
 import es.unizar.ghostmark.backend.cuenta.Cuenta;
 import es.unizar.ghostmark.backend.cuenta.CuentaRepository;
+import es.unizar.ghostmark.backend.disputa.DisputaRepository;
 import es.unizar.ghostmark.backend.evento.ServicioEvento;
 import es.unizar.ghostmark.backend.inscripcion.ErrorInscripcion;
 import es.unizar.ghostmark.backend.inscripcion.InscripcionRepository;
@@ -56,12 +57,14 @@ public class ServicioPartida {
     private final ServicioEvento eventos;
     private final ReporteRepository reportes;
     private final ServicioEntradaTardia entradaTardia;
+    private final DisputaRepository disputas;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public ServicioPartida(PartidaRepository partidas, CuentaRepository cuentas,
             JdbcTemplate jdbc, ServicioInscripcion servicioInscripcion,
             InscripcionRepository inscripciones, ServicioEvento eventos,
-            ReporteRepository reportes, ServicioEntradaTardia entradaTardia) {
+            ReporteRepository reportes, ServicioEntradaTardia entradaTardia,
+            DisputaRepository disputas) {
         this.partidas = partidas;
         this.cuentas = cuentas;
         this.jdbc = jdbc;
@@ -70,6 +73,7 @@ public class ServicioPartida {
         this.eventos = eventos;
         this.reportes = reportes;
         this.entradaTardia = entradaTardia;
+        this.disputas = disputas;
     }
 
     @Transactional
@@ -297,7 +301,9 @@ public class ServicioPartida {
         vista.put("numInscritos", inscripciones.contar(partida.getId()));
         vista.put("motivoCancelacion", motivoCancelacion(partida));
         vista.put("resultado", resultado(partida));
-        vista.put("disputasPorArbitrar", contarDisputas(partida.getId(), cuentaId));
+        var resumen = disputas.resumen(partida.getId(), cuentaId);
+        vista.put("disputaAbierta", resumen.disputaAbierta());
+        vista.put("disputasPorArbitrar", resumen.disputasPorArbitrar());
         vista.put("reportesSinVer", cuentaId.equals(partida.getMasterId())
                 ? reportes.contarSinVer(partida.getId()) : 0);
         return vista;
@@ -337,19 +343,10 @@ public class ServicioPartida {
         vista.put("numInscritos", inscripciones.contar(partida.getId()));
         vista.put("creadaEn", partida.getCreadaEn().toString());
         vista.put("resultado", resultado(partida));
-        vista.put("disputasPorArbitrar", contarDisputas(partida.getId(), partida.getMasterId()));
+        vista.put("disputasPorArbitrar",
+                disputas.resumen(partida.getId(), partida.getMasterId()).disputasPorArbitrar());
         vista.put("reportesSinVer", reportes.contarSinVer(partida.getId()));
         return vista;
-    }
-
-    private int contarDisputas(UUID partidaId, UUID cuentaId) {
-        return jdbc.queryForObject("select count(*) from disputa d"
-                        + " left join inscripcion i on i.id = d.arbitro_id"
-                        + " where d.partida_id = ? and d.estado = 'ABIERTA'"
-                        + " and ((d.arbitro_id is null and"
-                        + " ?::uuid = (select master_id from partida where id = ?))"
-                        + " or (d.arbitro_id is not null and i.cuenta_id = ?::uuid))",
-                Integer.class, partidaId, cuentaId, partidaId, cuentaId);
     }
 
     public Map<String, Object> resultado(Partida partida) {

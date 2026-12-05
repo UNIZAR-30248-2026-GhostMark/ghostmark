@@ -1,5 +1,6 @@
 package es.unizar.ghostmark.backend.juego;
 
+import es.unizar.ghostmark.backend.disputa.DisputaRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -17,10 +18,13 @@ public class CartaRepository {
 
     private final JdbcTemplate jdbc;
     private final HorarioLectivo horario;
+    private final DisputaRepository disputas;
 
-    public CartaRepository(JdbcTemplate jdbc, HorarioLectivo horario) {
+    public CartaRepository(JdbcTemplate jdbc, HorarioLectivo horario,
+            DisputaRepository disputas) {
         this.jdbc = jdbc;
         this.horario = horario;
+        this.disputas = disputas;
     }
 
     public List<UUID> misionesActivas() {
@@ -34,7 +38,8 @@ public class CartaRepository {
                 + " and p.tipo_misiones = 'IA' order by m.id", UUID.class, partidaId);
     }
 
-    public Optional<Carta> obtener(UUID partidaId, UUID inscripcionId, Instant ahora) {
+    public Optional<Carta> obtener(UUID partidaId, UUID inscripcionId, UUID cuentaId,
+            Instant ahora) {
         return jdbc.query("""
                 select jp.estado, c.alias, m.texto, jp.eliminaciones, jp.objetivo_id,
                        jp.intentos_fallidos, jp.bloqueado_hasta,
@@ -70,6 +75,7 @@ public class CartaRepository {
                     Instant disputarHasta = eliminado == null
                             || !"ELIMINADO".equals(fila.getString("estado")) ? null
                             : eliminado.toInstant().plus(PLAZO_PARA_DISPUTAR);
+                    var resumen = disputas.resumen(partidaId, cuentaId);
                     return new Carta(fila.getString("estado"), fila.getString("alias"),
                             fila.getString("texto"), fila.getInt("eliminaciones"),
                             caza ? INTENTOS - fila.getInt("intentos_fallidos") : null,
@@ -78,7 +84,8 @@ public class CartaRepository {
                                     .orElse(null) : null,
                             fila.getBoolean("bloqueado_disputa"),
                             disputarHasta != null && disputarHasta.isAfter(ahora)
-                                    ? disputarHasta : null);
+                                    ? disputarHasta : null,
+                            resumen.disputaAbierta(), resumen.disputasPorArbitrar());
                 }, partidaId, inscripcionId).stream().findFirst();
     }
 }

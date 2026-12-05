@@ -114,7 +114,7 @@ public class ServicioEliminacion {
         if ("VIVO".equals(victima.estado()) && emitidos.valido(victimaId, codigo, ahora)) {
             aplicar(partidaId, inscripcionId, victimaId, cazador, victima, ORIGEN_CODIGO,
                     peticion.getResultadoZona(), ahora);
-            Carta carta = cartas.obtener(partidaId, inscripcionId, ahora)
+            Carta carta = cartas.obtener(partidaId, inscripcionId, cuentaId, ahora)
                     .orElseThrow(() -> new IllegalStateException("La partida no tiene la carta"));
             return new Eliminacion(inscripciones.aliasDeInscripcion(victimaId), carta);
         }
