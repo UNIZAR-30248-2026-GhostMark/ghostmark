@@ -95,6 +95,8 @@ export type SafeZone = {
 
 export type PublicGame = Pick<Game, "nombre" | "estado" | "inicioEn" | "finEn" | "numInscritos"> & {
   aliasMaster: string | null;
+  /** Si ahora se puede entrar con el código (PBI 16): en juego, solo con entradas tardías. */
+  admiteEntrada?: boolean;
 };
 
 export type ReportType = "MISION" | "JUGADOR";

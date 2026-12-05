@@ -43,7 +43,9 @@ export function GameNormsScreen({ navigation, route }: Props) {
     setIsJoining(true);
     try {
       const inscription = await joinGame(code);
-      navigation.replace("WaitingRoom", { gameId: inscription.partidaId, game });
+      // R12-100: en una partida empezada se entra directo a la carta, que se revela sola.
+      if (game.estado === "EN_JUEGO") navigation.reset({ index: 1, routes: [{ name: "Home" }, { name: "MissionCard", params: { gameId: inscription.partidaId, revealOnce: true } }] });
+      else navigation.replace("WaitingRoom", { gameId: inscription.partidaId, game });
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.code === "YA_INSCRITO") setAlreadyIn(true);
       else setError(requestError instanceof ApiError ? requestError.message : "No hemos podido unirte a la partida. Comprueba la conexión e inténtalo de nuevo.");

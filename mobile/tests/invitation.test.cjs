@@ -199,6 +199,45 @@ test('una invitación de una partida iniciada muestra la pantalla de llegar tard
   assert.deepEqual(destination, [{ index: 0, routes: [{ name: 'Home' }] }]);
 });
 
+test('una partida empezada sin entradas tardías sigue con la pantalla de llegar tarde aunque admiteEntrada falte o sea falso', async () => {
+  for (const extra of [{}, { admiteEntrada: false }]) {
+    const { GameInvitationScreen } = load('screens/GameInvitationScreen.tsx', { ...common,
+      '../api/game': { getGameByCode: async () => ({ ...game, estado: 'EN_JUEGO', ...extra }) },
+    });
+    await mount(GameInvitationScreen, { navigation: {}, route: { params: { code } } });
+    assert.match(JSON.stringify(tree.toJSON()), /LLEGAS TARDE/);
+    assert.equal(tree.root.findAllByType('PrimaryButton').some((item) => item.props.children === 'VER NORMAS'), false);
+    await act(async () => tree.unmount()); tree = undefined;
+  }
+});
+
+test('una partida empezada que admite entradas muestra la ficha, el aviso y lleva a las normas (R12-99)', async () => {
+  let destination;
+  const late = { ...game, estado: 'EN_JUEGO', aliasMaster: 'ana', admiteEntrada: true };
+  const { GameInvitationScreen } = load('screens/GameInvitationScreen.tsx', { ...common,
+    '../api/game': { getGameByCode: async () => late },
+  });
+  await mount(GameInvitationScreen, { navigation: { replace: (...args) => { destination = args; } }, route: { params: { code } } });
+  const content = JSON.stringify(tree.toJSON());
+  assert.doesNotMatch(content, /LLEGAS TARDE/);
+  assert.match(content, /En juego/);
+  assert.match(content, /"Máster: ","ana"/);
+  assert.match(content, /Ya ha empezado, pero admite entradas: entrarás en la cadena con una misión de la biblioteca\./);
+  assert.equal(tree.root.findAllByType('Text').some((text) => text.props.children === 'PARTIDA'), true);
+  const normsButton = tree.root.findAllByType('PrimaryButton').find((item) => item.props.children === 'VER NORMAS');
+  await act(async () => normsButton.props.onPress());
+  assert.deepEqual(destination, ['GameNorms', { code, game: late }]);
+});
+
+test('una invitación en inscripción no enseña el aviso de entrada tardía', async () => {
+  const { GameInvitationScreen } = load('screens/GameInvitationScreen.tsx', { ...common,
+    '../api/game': { getGameByCode: async () => ({ ...game, admiteEntrada: true }) },
+  });
+  await mount(GameInvitationScreen, { navigation: {}, route: { params: { code } } });
+  assert.doesNotMatch(JSON.stringify(tree.toJSON()), /admite entradas/);
+  assert.equal(tree.root.findAllByType('PrimaryButton').some((item) => item.props.children === 'VER NORMAS'), true);
+});
+
 test('una invitación cancelada abre su pantalla de estado', async () => {
   let destination;
   const viewButton = () => tree.root.findAllByType('PrimaryButton')
