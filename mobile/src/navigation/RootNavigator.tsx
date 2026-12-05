@@ -20,6 +20,7 @@ import { OutOfGameScreen } from "../screens/OutOfGameScreen";
 import { GameNormsScreen } from "../screens/GameNormsScreen";
 import { GameStartedScreen } from "../screens/GameStartedScreen";
 import { GameEndedScreen } from "../screens/GameEndedScreen";
+import { WrappedScreen } from "../screens/WrappedScreen";
 import { GameTabScreen } from "../screens/GameTabScreen";
 import { SafeZonesMapScreen } from "../screens/SafeZonesMapScreen";
 import { MissionCardScreen } from "../screens/MissionCardScreen";
@@ -184,6 +185,7 @@ export function RootNavigator() {
         <Stack.Screen name="GameTab" component={GameTabScreen} />
         <Stack.Screen name="SafeZonesMap" component={SafeZonesMapScreen} />
         <Stack.Screen name="GameEnded" component={GameEndedScreen} />
+        <Stack.Screen name="Wrapped" component={WrappedScreen} />
         <Stack.Screen name="MissionCard" component={MissionCardScreen} />
         <Stack.Screen name="LifeCode" component={LifeCodeScreen} />
         <Stack.Screen name="Eliminate" component={EliminateScreen} />
