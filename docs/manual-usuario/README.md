@@ -433,9 +433,9 @@ Tienes 10 minutos desde que te eliminan. En «Te han cazado» sale «¿No fue li
 
 Cada eliminación se disputa una sola vez. Pasados los 10 minutos, «Te han cazado» ya no ofrece la disputa. Una eliminación que decidió un árbitro, como la de una disputa por negativa, no se puede disputar.
 
-Mientras la disputa está abierta, tu cazador no puede eliminar: su carta enseña «Disputa abierta» en lugar de «Eliminar» y debajo «Tienes una disputa abierta».
+Mientras la disputa está abierta, tu cazador no puede eliminar. En su carta, «Eliminar» queda desactivado y aparece la marca «Disputa abierta» (apartado 11.6).
 
-<img src="img/disputa-cazado.png" alt="«Te han cazado» con la cuenta atrás y «Abrir disputa»" width="250"> <img src="img/disputa-abrir.png" alt="«Abrir disputa» con la versión de la víctima" width="250"> <img src="img/disputa-carta-bloqueada.png" alt="Carta del cazador con «Disputa abierta»" width="250">
+<img src="img/disputa-cazado.png" alt="«Te han cazado» con la cuenta atrás y «Abrir disputa»" width="250"> <img src="img/disputa-abrir.png" alt="«Abrir disputa» con la versión de la víctima" width="250">
 
 ### 11.2 Tu objetivo no te enseña el código (cazador)
 
@@ -447,7 +447,7 @@ Esta disputa no te impide seguir jugando. Si tu objetivo deja de serlo antes de 
 
 El otro implicado puede contar su versión una vez: el cazador en una disputa por eliminación y la víctima en una por negativa. Abre la disputa, escribe en «Escribe tu versión…» y pulsa «Responder». Mientras tanto sale «Esperando la respuesta de la otra persona.» y, cuando ya están las dos versiones, «Esperando la decisión del árbitro.». El árbitro puede decidir sin esperar la respuesta.
 
-Todas tus disputas, abiertas o cerradas, como implicado o como árbitro, se abren desde la pestaña Partida con el botón «Ver disputas», que sale encima de los de abajo en cuanto tienes alguna. En la lista, cada una dice si está abierta o resuelta. Mientras tienes una abierta, tu carta te lo recuerda: «Tienes una disputa abierta» o, si eres la víctima, «Sigues como espectador hasta que se resuelva la disputa».
+Todas tus disputas, abiertas o cerradas, como implicado o como árbitro, se abren desde la pestaña Partida con el botón «Ver disputas», que sale encima de los de abajo en cuanto tienes alguna. En la lista, cada una dice si está abierta o resuelta. También puedes abrir la lista desde la marca de tu carta (apartado 11.6).
 
 <img src="img/disputa-victima.png" alt="Disputa vista por la víctima, esperando la respuesta" width="250"> <img src="img/disputa-cazador.png" alt="Disputa con las dos versiones, esperando al árbitro" width="250">
 
@@ -475,6 +475,19 @@ Al final de la disputa sale quién gana: «Gana el cazador» o «Gana la víctim
 Si la eliminación disputada se hizo dentro de una zona segura, la disputa no espera a nadie: al abrirla se resuelve a favor de la víctima y debajo pone «Estaba en una zona segura».
 
 <img src="img/disputa-arbitro.png" alt="Disputa por eliminación vista por el árbitro, con la zona y los dos botones" width="250"> <img src="img/disputa-negativa.png" alt="Disputa por negativa con «Eliminar a Lucia» y «Rechazar»" width="250"> <img src="img/disputa-resuelta.png" alt="Disputa por negativa resuelta: «Gana la víctima»" width="250">
+
+### 11.6 Ver tus disputas desde Inicio y la carta
+
+En Inicio, la tarjeta de tu partida muestra las disputas que tienes pendientes.
+
+- **«Disputa abierta»** en rojo si tienes una disputa propia que todavía está abierta.
+- **«Disputa por arbitrar»** en verde si te toca decidir una disputa. Si tienes varias pendientes, la marca indica cuántas.
+
+Abre la partida desde Inicio para ver tu carta de misión. En la carta también aparece la marca de la disputa. Pulsa «Ver disputas» en la marca para abrir «Mis disputas».
+
+En la lista, toca una disputa que diga «Abierta · Ver y actuar» para consultarla o resolverla si te toca arbitrar. Las disputas resueltas se pueden abrir con «Ver detalle».
+
+<img src="img/disputa-abierta-carta.png" alt="Carta de misión con «Disputa abierta» y la eliminación bloqueada" width="250"> <img src="img/disputa-pendiente-lista.png" alt="Pantalla «Mis disputas» con una disputa abierta para ver y actuar y otra resuelta" width="250">
 
 ## 12. Eliminaciones anuladas
 
