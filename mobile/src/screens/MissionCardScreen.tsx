@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { ApiError } from "../api/client";
-import { getDisputes, getMyGames, getMyMissionCard, type MissionCard } from "../api/game";
+import { getMyGames, getMyMissionCard, type MissionCard } from "../api/game";
 import { PrimaryButton } from "../components/PrimaryButton";
 import { Screen } from "../components/Screen";
 import { colors } from "../theme/colors";
@@ -17,7 +17,6 @@ type Props = NativeStackScreenProps<RootStackParamList, "MissionCard">;
 export function MissionCardScreen({ navigation, route }: Props) {
   const { gameId, revealOnce } = route.params;
   const [card, setCard] = useState<MissionCard>();
-  const [hasOpenDispute, setHasOpenDispute] = useState(false);
   const [error, setError] = useState<string>();
   const [attempt, setAttempt] = useState(0);
   const flip = useMemo(() => new Animated.Value(0), []);
@@ -38,11 +37,6 @@ export function MissionCardScreen({ navigation, route }: Props) {
       if (result.estado === "VIVO") void clearCaughtSeen(gameId);
       setCard(result);
       setError(undefined);
-      // La lista es la fuente de verdad también para una negativa: esa disputa se puede consultar,
-      // pero solo una disputa de eliminación activa bloquea según «bloqueadoPorDisputa».
-      void getDisputes(gameId).then((disputes) => {
-        if (isLatest()) setHasOpenDispute(disputes.some((dispute) => dispute.estado === "ABIERTA"));
-      }).catch(() => undefined);
     }).catch(async (requestError: unknown) => {
       if (!isLatest()) return;
       // Si la partida se ha cerrado mientras tanto, se lleva al jugador a la pantalla de fin.
@@ -87,6 +81,8 @@ export function MissionCardScreen({ navigation, route }: Props) {
   const lastAlive = card ? isLastAlive(card) : false;
   const unavailable = card?.noDisponible ?? null;
   const hunting = Boolean(card) && !spectator && !lastAlive;
+  const hasDisputeMarker = Boolean(card && (card.disputaAbierta || card.disputasPorArbitrar > 0));
+  const compactDisputeControls = Boolean(hasDisputeMarker && !spectator && !lastAlive);
 
   // El horario de una partida queda congelado al arrancar. Al recuperar el foco se consulta
   // de inmediato; mientras está abierta solo cambia al comenzar o acabar una franja de 30 min.
@@ -124,7 +120,7 @@ export function MissionCardScreen({ navigation, route }: Props) {
         accessibilityRole="button"
         onPressIn={() => reveal(1)}
         onPressOut={() => reveal(0)}
-        style={styles.card}
+        style={[styles.card, compactDisputeControls && styles.cardCompact]}
       >
         <Animated.View style={[styles.cardFace, { opacity: flip.interpolate({ inputRange: [0, 0.42, 0.58, 1], outputRange: [1, 0, 0, 0] }), transform: [{ perspective: 850 }, { rotateY: flip.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "90deg"] }) }] }]}>
           <HiddenCard />
@@ -135,11 +131,23 @@ export function MissionCardScreen({ navigation, route }: Props) {
       </Pressable> : <View style={styles.loadingCard}><Text style={styles.loading}>CARGANDO TU CARTA…</Text></View>}
     </View>
     {/* El espectador ya no tiene código ni objetivo; el último vivo, nadie a quien eliminar (R11-26). */}
-    {spectator ? (hasOpenDispute ? <View style={styles.footer}><Text style={styles.disputeBlocked}>Sigues como espectador hasta que se resuelva la disputa.</Text></View> : null) : <View style={styles.footer}>
-      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("LifeCode", { gameId })} style={styles.codeButton}><Text style={styles.codeText}>MI CÓDIGO</Text></Pressable>
-      {lastAlive ? null : <><Pressable accessibilityLabel="Eliminar objetivo" accessibilityRole="button" disabled={Boolean(unavailable) || card?.bloqueadoPorDisputa} onPress={() => navigation.navigate("Eliminate", { gameId, targetAlias: card?.aliasObjetivo, attemptsLeft: card?.intentosRestantes, ...(card?.bloqueadoPorDisputa ? { blockedByDispute: true } : {}), blockedUntil: card?.bloqueadoHasta })} style={[styles.removeButton, unavailable && styles.removeDisabled, card?.bloqueadoPorDisputa && styles.removeBlocked]}><Text style={[styles.removeText, unavailable && styles.removeDisabledText]}>{card?.bloqueadoPorDisputa ? "DISPUTA ABIERTA" : "ELIMINAR"}</Text></Pressable>{card?.bloqueadoPorDisputa ? <Text style={styles.disputeBlocked}>Tienes una disputa abierta</Text> : null}{unavailable ? <Text accessibilityLiveRegion="polite" style={styles.unavailableHint}>{unavailable.motivo === "CAZADOR" ? "Estás en horario lectivo" : "Tu objetivo está en horario lectivo"}</Text> : null}</>}
+    {spectator ? (hasDisputeMarker && card ? <View style={styles.footer}><DisputeMarker card={card} onPress={() => navigation.navigate("DisputeList", { gameId })} /></View> : null) : <View style={[styles.footer, compactDisputeControls && styles.footerCompact]}>
+      {hasDisputeMarker && card ? <DisputeMarker card={card} compact={compactDisputeControls} onPress={() => navigation.navigate("DisputeList", { gameId })} /> : null}
+      <Pressable accessibilityRole="button" onPress={() => navigation.navigate("LifeCode", { gameId })} style={[styles.codeButton, compactDisputeControls && styles.compactButton]}><Text style={[styles.codeText, compactDisputeControls && styles.compactButtonText]}>MI CÓDIGO</Text></Pressable>
+      {lastAlive ? null : <><Pressable accessibilityLabel="Eliminar objetivo" accessibilityRole="button" disabled={Boolean(unavailable) || card?.bloqueadoPorDisputa} onPress={() => navigation.navigate("Eliminate", { gameId, targetAlias: card?.aliasObjetivo, attemptsLeft: card?.intentosRestantes, ...(card?.bloqueadoPorDisputa ? { blockedByDispute: true } : {}), blockedUntil: card?.bloqueadoHasta })} style={[styles.removeButton, compactDisputeControls && styles.compactButton, unavailable && styles.removeDisabled, card?.bloqueadoPorDisputa && styles.removeBlocked]}><Text style={[styles.removeText, compactDisputeControls && styles.compactButtonText, unavailable && styles.removeDisabledText]}>ELIMINAR</Text></Pressable>{unavailable ? <Text accessibilityLiveRegion="polite" style={styles.unavailableHint}>{unavailable.motivo === "CAZADOR" ? "Estás en horario lectivo" : "Tu objetivo está en horario lectivo"}</Text> : null}</>}
     </View>}
   </View></Screen>;
+}
+
+function DisputeMarker({ card, compact = false, onPress }: { card: MissionCard; compact?: boolean; onPress: () => void }) {
+  const pending = card.disputasPorArbitrar ?? 0;
+  const arbitration = pending > 0;
+  const title = arbitration ? `${pending} ${pending === 1 ? "DISPUTA POR ARBITRAR" : "DISPUTAS POR ARBITRAR"}` : "DISPUTA ABIERTA";
+  const detail = arbitration ? "Tu decisión está pendiente" : "Consulta su estado";
+  return <Pressable accessibilityHint="Abre la lista de disputas de esta partida" accessibilityLabel={title} accessibilityRole="button" onPress={onPress} style={[styles.disputeMarker, compact && styles.compactMarker, arbitration ? styles.arbitrationMarker : styles.openDisputeMarker]}>
+    <Text adjustsFontSizeToFit minimumFontScale={0.72} numberOfLines={1} style={[styles.disputeMarkerTitle, compact && styles.compactMarkerTitle, arbitration && styles.arbitrationMarkerText]}>{title}</Text>
+    <Text style={[styles.disputeMarkerDetail, compact && styles.compactMarkerDetail, arbitration && styles.arbitrationMarkerDetail]}>{detail} · VER DISPUTAS</Text>
+  </Pressable>;
 }
 
 // Sin objetivo ni misión y aún vivo: no queda nadie más en juego.
@@ -234,6 +242,7 @@ const styles = StyleSheet.create({
   tabOnText: { alignSelf: "stretch", color: colors.ink, ...bangers(19), letterSpacing: 0.5, textAlign: "center" },
   objectiveLabel: { color: colors.text, fontFamily: "ZenMaruBold", fontSize: 16, marginTop: 22 },
   card: { height: 392, marginTop: 12, position: "relative", transform: [{ rotate: "2deg" }], width: 286 },
+  cardCompact: { height: 342 },
   cardFace: { ...StyleSheet.absoluteFill, backfaceVisibility: "hidden", borderColor: colors.ink, borderRadius: 28, borderWidth: 4, boxShadow: `0px 8px 0px ${colors.ink}`, overflow: "hidden" },
   spectatorCard: { backgroundColor: "#4A3A66", borderColor: colors.ink, borderRadius: 26, borderWidth: 3, boxShadow: "0px 8px 16px -6px rgba(8, 2, 16, 0.75)", marginTop: 34, overflow: "hidden", transform: [{ rotate: "1deg" }] },
   spectatorGhost: { height: 200, left: 24, opacity: 0.55, position: "absolute", resizeMode: "contain", top: 40, width: 204 },
@@ -270,12 +279,25 @@ const styles = StyleSheet.create({
   missionTagText: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11 },
   missionText: { color: colors.ink, flex: 1, ...bangers(31), letterSpacing: 0.4, lineHeight: 34, marginTop: 12 },
   footer: { gap: 13, paddingBottom: 10, paddingHorizontal: 24, paddingTop: 8 },
+  footerCompact: { gap: 8, paddingBottom: 7, paddingTop: 4 },
+  disputeMarker: { alignItems: "center", backgroundColor: colors.danger, borderColor: colors.ink, borderRadius: 13, borderWidth: 2, paddingHorizontal: 12, paddingVertical: 8 },
+  compactMarker: { paddingVertical: 5 },
+  openDisputeMarker: { backgroundColor: colors.danger },
+  arbitrationMarker: { backgroundColor: colors.lime },
+  disputeMarkerTitle: { alignSelf: "stretch", color: colors.ink, ...bangers(19), letterSpacing: 0.5, textAlign: "center" },
+  disputeMarkerDetail: { color: colors.ink, fontFamily: "ZenMaruBold", fontSize: 11, marginTop: 2, textAlign: "center" },
+  compactMarkerTitle: { ...bangers(17) },
+  compactMarkerDetail: { fontSize: 10, marginTop: 0 },
+  arbitrationMarkerText: { color: colors.ink },
+  arbitrationMarkerDetail: { color: colors.ink },
   codeButton: { alignItems: "center", backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderRadius: 15, borderWidth: 3, boxShadow: `0px 5px 0px ${colors.ink}`, paddingVertical: 12 },
   codeText: { alignSelf: "stretch", color: colors.text, ...bangers(21), letterSpacing: 0.7, textAlign: "center" },
   removeButton: { alignItems: "center", backgroundColor: colors.danger, borderColor: colors.ink, borderRadius: 15, borderWidth: 3, boxShadow: `0px 5px 0px ${colors.border}`, paddingVertical: 10 },
+  compactButton: { borderRadius: 12, paddingVertical: 7 },
+  compactButtonText: { ...bangers(18) },
   removeText: { alignSelf: "stretch", color: colors.ink, ...bangers(21), letterSpacing: 0.7, textAlign: "center" },
   removeDisabled: { backgroundColor: "#5C4D78", boxShadow: `0px 5px 0px ${colors.ink}` },
   removeDisabledText: { color: "#C1B8D4" },
   unavailableHint: { color: colors.textMuted, fontFamily: "ZenMaruBold", fontSize: 12, paddingTop: 4, textAlign: "center" },
-  removeBlocked: { backgroundColor: "#7A6A91", opacity: 0.8 }, disputeBlocked: { color: colors.textMuted, fontFamily: "ZenMaruBold", fontSize: 12, marginTop: -5, textAlign: "center" },
+  removeBlocked: { backgroundColor: "#7A6A91", opacity: 0.8 },
 });
