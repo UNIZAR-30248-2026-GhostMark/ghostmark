@@ -56,6 +56,8 @@ export type GameSummary = Pick<Game, "id" | "nombre" | "estado" | "inicioEn" | "
   motivoCancelacion: CancellationReason | null;
   resultado: GameResult | null;
   disputasPorArbitrar?: number;
+  /** Reportes que el máster aún no ha visto (12b, R12-75); 0 para los demás. */
+  reportesSinVer?: number;
 };
 
 export type DisputeType = "ELIMINACION" | "NEGATIVA";
@@ -93,4 +95,19 @@ export type SafeZone = {
 
 export type PublicGame = Pick<Game, "nombre" | "estado" | "inicioEn" | "finEn" | "numInscritos"> & {
   aliasMaster: string | null;
+};
+
+export type ReportType = "MISION" | "JUGADOR";
+
+/** Reporte de una misión o de un jugador (12b). Lo ve solo el máster (R12-73, R12-75). */
+export type Report = {
+  id: string;
+  tipo: ReportType;
+  aliasAutor: string | null;
+  aliasReportado: string | null;
+  mision: string | null;
+  origenMision: "BIBLIOTECA" | "IA" | null;
+  texto: string;
+  creadoEn: string;
+  visto: boolean;
 };

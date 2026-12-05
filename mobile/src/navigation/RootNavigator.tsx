@@ -30,6 +30,8 @@ import { CaughtScreen } from "../screens/CaughtScreen";
 import { OpenDisputeScreen } from "../screens/OpenDisputeScreen";
 import { DisputeScreen } from "../screens/DisputeScreen";
 import { DisputeListScreen } from "../screens/DisputeListScreen";
+import { ReportListScreen } from "../screens/ReportListScreen";
+import { ReportScreen } from "../screens/ReportScreen";
 import { FeedScreen } from "../screens/FeedScreen";
 import { ShareGameScreen } from "../screens/ShareGameScreen";
 import { ScanInvitationScreen } from "../screens/ScanInvitationScreen";
@@ -190,6 +192,8 @@ export function RootNavigator() {
         <Stack.Screen name="OpenDispute" component={OpenDisputeScreen} />
         <Stack.Screen name="Dispute" component={DisputeScreen} />
         <Stack.Screen name="DisputeList" component={DisputeListScreen} />
+        <Stack.Screen name="Report" component={ReportScreen} />
+        <Stack.Screen name="ReportList" component={ReportListScreen} />
         <Stack.Screen name="Feed" component={FeedScreen} />
         <Stack.Screen name="GameCancelled" component={GameCancelledScreen} />
         <Stack.Screen name="OutOfGame" component={OutOfGameScreen} />

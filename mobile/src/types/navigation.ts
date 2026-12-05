@@ -28,6 +28,8 @@ export type RootStackParamList = {
   OpenDispute: { gameId: string; tipo?: import("./game").DisputeType; returnToCard?: "ESPECTADOR" | "VIVO" };
   Dispute: { gameId: string; disputeId: string; returnToCard?: "ESPECTADOR" | "VIVO" };
   DisputeList: { gameId: string };
+  Report: { gameId: string };
+  ReportList: { gameId: string };
   Feed: { gameId: string; isPlayer: boolean };
   LifeCode: { gameId: string };
   Eliminate: { gameId: string; targetAlias?: string | null; attemptsLeft?: number | null; blockedUntil?: string | null; blockedByDispute?: boolean };
