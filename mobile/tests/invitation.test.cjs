@@ -280,7 +280,12 @@ test('al abrir dos invitaciones no se muestra la respuesta tardía de la primera
   assert.doesNotMatch(JSON.stringify(tree.toJSON()), /Partida antigua/);
 });
 
-async function mountNavigator({ initialURL = null, signedIn = true, consentRoute = 'Home' } = {}) {
+async function mountNavigator({
+  initialURL = null,
+  signedIn = true,
+  consentRoute = 'Home',
+  requestNotifications = async () => {},
+} = {}) {
   let listener, ready = false, route = { name: 'Home' }, container;
   const destinations = [];
   let account = signedIn ? { id: '1' } : undefined;
@@ -313,7 +318,7 @@ async function mountNavigator({ initialURL = null, signedIn = true, consentRoute
     '../api/game': { getMyGames: async () => [] },
     '../notifications/notificationService': {
       listenForNotificationResponses: () => () => {},
-      requestAndRegisterNotifications: async () => {},
+      requestAndRegisterNotifications: requestNotifications,
     },
     '../utils/notificationRouting': {
       notificationDestination: () => ({ screen: 'Home' }),
@@ -394,6 +399,24 @@ test('un enlace con la app cerrada abre la partida tras restaurar sesión y prep
   const app = await mountNavigator({ initialURL: link });
   assert.deepEqual(app.destinations, [['GameInvitation', { code }]]);
 });
+test('denegar los avisos deja entrar en Inicio y abrir una partida por invitación', async () => {
+  let solicitudes = 0;
+  const app = await mountNavigator({
+    requestNotifications: async () => {
+      solicitudes += 1;
+      return 'denied';
+    },
+  });
+  assert.equal(app.currentRoute(), 'Home');
+  assert.equal(solicitudes, 1);
+
+  app.receive(link);
+
+  assert.deepEqual(app.destinations, [['GameInvitation', { code }]]);
+  app.arrive('GameInvitation');
+  assert.equal(solicitudes, 1);
+});
+
 test('con la app abierta se pueden abrir dos invitaciones consecutivas', async () => {
   const app = await mountNavigator();
   app.receive(link);
