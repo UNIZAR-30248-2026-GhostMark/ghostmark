@@ -56,7 +56,8 @@ function screen({ wrapped = full, getWrapped, sharing = { isAvailableAsync: asyn
 let tree;
 afterEach(async () => { if (tree) await act(async () => tree.unmount()); tree = undefined; });
 // createNodeMock: la tarjeta necesita una referencia para hacer la imagen.
-const mount = async (component, props) => act(async () => { tree = create(React.createElement(component, props), { createNodeMock: () => ({}) }); });
+const mount = async (component, props, createNodeMock = () => ({})) =>
+  act(async () => { tree = create(React.createElement(component, props), { createNodeMock }); });
 const texts = () => tree.root.findAllByType('Text').map((node) => [node.props.children].flat().join('')).join(' | ');
 const byLabel = (label) => tree.root.findAll((node) => node.props.accessibilityLabel === label && typeof node.props.onPress === 'function')[0];
 const next = () => act(async () => byLabel('Siguiente historia del Wrapped').props.onPress());
@@ -162,6 +163,51 @@ test('14.3: compartir hace una imagen de la tarjeta y abre el menú del móvil',
   await act(async () => byLabel('Compartir imagen').props.onPress());
   assert.deepEqual(calls.slice(1), [['capture', { format: 'png', quality: 1 }], ['share', 'file:///wrapped.png', { mimeType: 'image/png' }]]);
   assert.doesNotMatch(texts(), /No se ha podido compartir/);
+});
+
+test('14.4 CA2: se comparte el PNG de la tarjeta y solo lleva datos del podio', async () => {
+  const objetivo = 'OBJETIVO_PRIVADO';
+  const codigo = '918245';
+  const wrapped = {
+    ...full,
+    podio: full.podio.map((entry) => ({
+      ...entry, aliasObjetivo: objetivo, codigo, mision: full.misCifras.misiones[0],
+    })),
+  };
+  const tarjetaNativa = {};
+  const capturas = [];
+  const imagen = 'file:///clasificacion-wrapped.png';
+  const { WrappedScreen, calls } = screen({
+    wrapped,
+    captureRef: async (ref) => {
+      capturas.push(ref.current);
+      return imagen;
+    },
+  });
+  const props = { navigation: navigation(), route: { params: { gameId: 'p1' } } };
+  await mount(WrappedScreen, props, (element) =>
+    element.props.collapsable === false ? tarjetaNativa : {});
+
+  for (let i = 0; i < 5; i += 1) await next();
+  const tarjeta = tree.root.findAll((node) => node.props.collapsable === false)[0];
+  const texto = tarjeta.findAllByType('Text')
+    .map((node) => [node.props.children].flat().join(''));
+  assert.deepEqual(texto, [
+    'GHOSTMARK WRAPPED', full.nombre,
+    '1', 'Marta', '3', '2', 'fantasmilla', '2', '3', 'cuenta eliminada', '1',
+    'eliminaciones',
+  ]);
+  for (const privado of [objetivo, codigo, ...full.misCifras.misiones, full.misionMasDificil.texto]) {
+    assert.equal(texto.join(' ').includes(privado), false);
+  }
+
+  await act(async () => byLabel('Compartir imagen').props.onPress());
+  assert.equal(capturas.length, 1);
+  assert.equal(capturas[0], tarjetaNativa);
+  assert.deepEqual(calls, [
+    ['wrapped', 'p1'], ['capture', { format: 'png', quality: 1 }],
+    ['share', imagen, { mimeType: 'image/png' }],
+  ]);
 });
 
 test('14.3: sin menú de compartir lo dice en la pantalla (R11-40)', async () => {
