@@ -478,16 +478,14 @@ Si la eliminación disputada se hizo dentro de una zona segura, la disputa no es
 
 ### 11.6 Ver tus disputas desde Inicio y la carta
 
-En Inicio, la tarjeta de tu partida muestra las disputas que tienes pendientes.
+No hace falta entrar en Partida para saber que tienes una disputa pendiente: la tarjeta de la partida en Inicio y tu carta de misión llevan una marca.
 
-- **«Disputa abierta»** en rojo si tienes una disputa propia que todavía está abierta.
-- **«Disputa por arbitrar»** en verde si te toca decidir una disputa. Si tienes varias pendientes, la marca indica cuántas.
+- **«Disputa abierta»**, en rojo, si eres el cazador o la víctima de una disputa que sigue abierta.
+- **«Disputa por arbitrar»**, en verde, si te toca decidir una, seas el máster o el jugador eliminado al que le ha tocado arbitrar. Si tienes varias, dice cuántas, como «2 disputas por arbitrar». Si te pasan las dos cosas a la vez, se ve esta.
 
-Abre la partida desde Inicio para ver tu carta de misión. En la carta también aparece la marca de la disputa. Pulsa «Ver disputas» en la marca para abrir «Mis disputas».
+En Inicio, la marca sale en la tarjeta grande de la partida y, en pequeño, en «Tus otras partidas». En la carta sale encima de «Mi código»; si te han eliminado, en tu carta de espectador. Toca la marca para abrir «Mis disputas», la lista del apartado 11.3, donde las abiertas dicen «Abierta · Ver y actuar».
 
-En la lista, toca una disputa que diga «Abierta · Ver y actuar» para consultarla o resolverla si te toca arbitrar. Las disputas resueltas se pueden abrir con «Ver detalle».
-
-<img src="img/disputa-abierta-carta.png" alt="Carta de misión con «Disputa abierta» y la eliminación bloqueada" width="250"> <img src="img/disputa-pendiente-lista.png" alt="Pantalla «Mis disputas» con una disputa abierta para ver y actuar y otra resuelta" width="250">
+<img src="img/disputa-marca-inicio.png" alt="Inicio con la marca «Disputa abierta» en la tarjeta de la partida" width="250"> <img src="img/disputa-marca-carta.png" alt="Carta del cazador con la marca «Disputa abierta» y «Eliminar» desactivado" width="250"> <img src="img/disputa-pendiente-lista.png" alt="Pantalla «Mis disputas» con una disputa abierta para ver y actuar y otra resuelta" width="250">
 
 ## 12. Eliminaciones anuladas
 
