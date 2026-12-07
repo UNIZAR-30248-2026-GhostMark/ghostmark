@@ -193,8 +193,12 @@ test('CA1 - aceptar las normas inscribe al jugador y la sala le muestra en la li
   await press(primary('ACEPTO Y ME UNO'));
   assert.equal(application.joins().length, 1);
   const destination = application.destinations.pop();
-  expect(destination).toEqual({ name: 'WaitingRoom', params: { gameId: partidaId, game: publicGame } });
-  await application.show(destination.name, destination.params);
+  expect(destination).toEqual({
+    name: 'Reset',
+    state: { index: 1, routes: [{ name: 'Home' }, { name: 'WaitingRoom', params: { gameId: partidaId, game: publicGame } }] },
+  });
+  const waitingRoom = destination.state.routes[1];
+  await application.show(waitingRoom.name, waitingRoom.params);
   for (const expected of ['Te has unido', 'jugador-real', 'master-real', '2 inscritos']) {
     assert.ok(text().includes(expected), expected);
   }

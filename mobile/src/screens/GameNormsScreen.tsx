@@ -45,7 +45,8 @@ export function GameNormsScreen({ navigation, route }: Props) {
       const inscription = await joinGame(code);
       // R12-100: en una partida empezada se entra directo a la carta, que se revela sola.
       if (game.estado === "EN_JUEGO") navigation.reset({ index: 1, routes: [{ name: "Home" }, { name: "MissionCard", params: { gameId: inscription.partidaId, revealOnce: true } }] });
-      else navigation.replace("WaitingRoom", { gameId: inscription.partidaId, game });
+      // Tras entrar desde una invitación, Atrás debe volver a Partidas, no a la ficha de invitación.
+      else navigation.reset({ index: 1, routes: [{ name: "Home" }, { name: "WaitingRoom", params: { gameId: inscription.partidaId, game } }] });
     } catch (requestError) {
       if (requestError instanceof ApiError && requestError.code === "YA_INSCRITO") setAlreadyIn(true);
       else setError(requestError instanceof ApiError ? requestError.message : "No hemos podido unirte a la partida. Comprueba la conexión e inténtalo de nuevo.");

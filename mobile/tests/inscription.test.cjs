@@ -76,15 +76,15 @@ test('el arranque usa el endpoint de la 4.2 con la partida autenticada', async (
   assert.deepEqual(call, ['POST', '/api/v1/partidas/p1/arranque']);
 });
 
-test('aceptar las normas inscribe y abre la sala de esa partida', async () => {
+test('aceptar las normas inscribe y deja Inicio detrás de la sala de esa partida', async () => {
   let joined; let destination;
   const { GameNormsScreen } = load('screens/GameNormsScreen.tsx', { ...common,
     '../api/inscription': { joinGame: async (value) => { joined = value; return { id: 'i1', partidaId: 'p1' }; } },
   });
-  await mount(GameNormsScreen, { navigation: { replace: (...args) => { destination = args; } }, route: { params: { code, game } } });
+  await mount(GameNormsScreen, { navigation: { reset: (value) => { destination = value; } }, route: { params: { code, game } } });
   await act(async () => button('ACEPTO Y ME UNO').props.onPress());
   assert.equal(joined, code);
-  assert.deepEqual(destination, ['WaitingRoom', { gameId: 'p1', game }]);
+  assert.deepEqual(destination, { index: 1, routes: [{ name: 'Home' }, { name: 'WaitingRoom', params: { gameId: 'p1', game } }] });
 });
 
 test('aceptar las normas de una partida empezada entra directo a la carta, que se revela, y atrás vuelve a Inicio (R12-100)', async () => {
