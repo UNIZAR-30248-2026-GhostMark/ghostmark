@@ -58,7 +58,7 @@ La sesión sigue abierta en el móvil mientras uses la app al menos una vez cada
 1. Entra en Perfil y pulsa «Borrar mi cuenta».
 2. Confirma con «Borrar cuenta».
 
-Se borran tu alias, tus datos de acceso y tu horario, y no se puede deshacer. Después ya no podrás iniciar sesión con ese email y tu alias queda libre para otra persona.
+Se borran tu alias, tus datos de acceso, tu horario y el identificador que GhostMark usa para enviar avisos a tu móvil. Después ya no podrás iniciar sesión con ese email y tu alias queda libre para otra persona. Borrar la cuenta no se puede deshacer.
 
 ## 2. Crear una partida
 
@@ -601,3 +601,28 @@ Tu lista sirve para invitar a partidas. La otra persona no tiene que aceptar y a
 ### 15.4 Si alguien borra su cuenta
 
 Al [borrar tu cuenta](#15-borrar-la-cuenta), se borra tu lista de amigos, desapareces de las listas que te tenían y se eliminan tus invitaciones recibidas. Las invitaciones que enviaste dejan de identificarte. Si quien te invitó borra su cuenta, su invitación pone «cuenta eliminada». Si eras el máster de una partida en inscripción, se cancela y la invitación deja de salir en la bandeja.
+## 16. Avisos al móvil
+
+### 16.1 Permitir avisos
+
+Al entrar por primera vez con tu cuenta, Android te pregunta si permites que GhostMark te envíe notificaciones. Pulsa «Permitir» si quieres recibirlas. Si pulsas «No permitir», puedes seguir jugando y consultar el estado de tus partidas en la app.
+
+<img src="img/avisos-permiso-android.png" alt="Permiso de Android para recibir notificaciones de GhostMark" width="250">
+
+### 16.2 Qué avisos recibes
+
+- **De la partida.** Te puede llegar un aviso cuando empieza, se cancela o termina con el Wrapped disponible. Si te expulsan, el aviso de expulsión te llega a ti.
+- **De tu carta.** Si tu objetivo entra en horario lectivo, te llega un aviso con la hora a la que vuelve a estar disponible y otro cuando vuelve. Si una anulación cambia tu objetivo o tu misión, GhostMark te avisa para que mires tu carta.
+- **De disputas.** Si una disputa bloquea al cazador, él recibe el aviso. Cuando se resuelve, avisa al cazador y a la víctima, y le indica al cazador si puede volver a eliminar. Si te sortean como árbitro, recibes el aviso para decidir y otro cuando falta una hora o menos para que venza el plazo.
+- **Del máster.** Te avisa cuando tienes una disputa pendiente, cuando falta una hora o menos para que venza el plazo de una que te toca arbitrar, cuando tienes misiones de la IA por revisar o cuando llega un reporte.
+
+Los avisos pueden mostrar el nombre de la partida. El objetivo, la misión, el código de vida y el resultado de zona quedan en la app.
+
+<img src="img/avisos-arranque-y-disputa.png" alt="Avisos de partida empezada y disputa pendiente de resolver" width="350">
+
+### 16.3 Abrir un aviso
+
+1. Desliza desde arriba de la pantalla para ver las notificaciones de Android.
+2. Toca el aviso de GhostMark. Según el caso, se abre la partida, tu carta o la disputa. El aviso de expulsión abre Inicio. Desde la pantalla de fin puedes abrir «Ver tu Wrapped».
+
+<img src="img/avisos-resolucion-y-cambio.png" alt="Avisos de disputa resuelta y de cambio de objetivo o misión" width="350">
