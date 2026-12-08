@@ -545,7 +545,7 @@ Si tu misión te parece inadecuada o un jugador se comporta mal, puedes reportar
 
 En la pestaña Partida, pulsa «Reportar» y elige qué reportas:
 
-- **Mi misión:** la que tienes ahora en tu carta. Si no tienes carta, porque te han eliminado o eres el único vivo, esta opción no sale y solo puedes reportar a un jugador.
+- **Mi misión:** la que tienes ahora en tu carta. Si no tienes carta, porque te han eliminado, has salido de la partida o eres el único vivo, «Mi misión» sale desactivada y solo puedes reportar a un jugador.
 - **Un jugador:** elige a cualquier otro jugador de la partida, esté vivo, eliminado o fuera de ella. Al máster no se le puede reportar.
 
 Cuenta qué ha pasado, en 280 caracteres como mucho, y pulsa «Enviar reporte». Sale «Reporte enviado»: el máster lo verá en «Tareas de máster». El máster que no juega no tiene «Reportar».
@@ -554,10 +554,10 @@ Cuenta qué ha pasado, en 280 caracteres como mucho, y pulsa «Enviar reporte».
 
 ### 14.2 Los reportes que recibes (máster)
 
-En la pestaña Partida, «Tareas de máster» tiene la tarjeta «Reportes» con el número de reportes que aún no has visto. Al tocarla se abre la lista, de la más reciente a la más antigua, y el número vuelve a 0.
+En la pestaña Partida, «Tareas de máster» tiene la tarjeta «Reportes» con el número de reportes que aún no has visto. Pulsa «Ver reportes», junto a «Ver disputas», para abrir la lista, de la más reciente a la más antigua. Al abrirla, el número vuelve a 0.
 
 Cada reporte dice si es de una misión de la biblioteca, de una misión de IA o de un jugador. Si es de una misión, enseña la misión; si es de un jugador, «Sobre Pablo». Debajo van quién lo envió, cuándo y lo que escribió. Los que no habías visto llevan «Nuevo».
 
-Si quien envió el reporte o el jugador reportado borran su cuenta, el reporte se queda, pero en su lugar pone «cuenta eliminada». Cuando la partida se cierra, sus reportes se borran.
+Si quien envió el reporte o el jugador reportado borran su cuenta, el reporte se queda, pero en su lugar pone «cuenta eliminada». Cuando la partida se cierra, sus reportes se borran, salvo los de misiones de la biblioteca: se guardan sin quién los envió ni de qué partida eran, para que el equipo de GhostMark revise esas misiones.
 
 <img src="img/reportes-master.png" alt="Lista de reportes del máster con un reporte «Nuevo»" width="250">
