@@ -280,7 +280,7 @@ Una partida termina de tres formas:
 
 <img src="img/cierre-esperando-plazo.png" alt="Carta del último vivo: «Esperando el plazo de disputa»" width="250">
 
-Cuando termina, ya no se puede ver la carta, ni el código de vida, ni eliminar. El feed se sigue viendo.
+Cuando termina, ya no se puede ver la carta, ni el código de vida, ni el feed, ni eliminar ([apartado 7.7](#77-qué-se-borra-al-cerrar)).
 
 ### 7.2 Cerrar la partida (máster)
 
@@ -302,13 +302,37 @@ Las eliminaciones de quien ya está eliminado no cuentan para ganar.
 
 ### 7.4 La pantalla de fin
 
-Todos, jugadores y máster, ven «La partida ha terminado» con el resultado. Encima va la fecha y la hora en que se cerró, y debajo, el nombre de la partida, cuántos jugadores tuvo y cuántos días duró, desde el arranque hasta el cierre. Si duró menos de un día, pone «1 día». Con «Volver a mis partidas» vuelves a Inicio.
+Todos, jugadores y máster, ven «La partida ha terminado» con el resultado. Encima va la fecha y la hora en que se cerró, y debajo, el nombre de la partida, cuántos jugadores tuvo y cuántos días duró, desde el arranque hasta el cierre. Si duró menos de un día, pone «1 día». «Ver tu Wrapped» abre tu resumen de la partida ([apartado 7.6](#76-tu-wrapped)) y «Volver a mis partidas» te lleva a Inicio.
 
 ### 7.5 La partida cerrada en Inicio
 
 En la lista de tus partidas, una cerrada sale con su resultado: «Cerrada · Gana Sara_93 con 1 eliminación». Solo ocupa la tarjeta grande de arriba si no tienes ninguna en juego ni en inscripción; entonces pone «Cerrada el» y la fecha del cierre. Al pulsarla vuelves a su pantalla de fin.
 
 <img src="img/cierre-inicio-cerradas.png" alt="Inicio con partidas cerradas y su resultado" width="250">
+
+### 7.6 Tu Wrapped
+
+En la pantalla de fin, pulsa «Ver tu Wrapped». Puedes volver a verlo siempre que quieras, abriendo la partida cerrada desde Inicio.
+
+El Wrapped son historias a pantalla completa. Toca la pantalla para pasar a la siguiente:
+
+- **Gana la partida.** El ganador y sus eliminaciones, o los jugadores empatados.
+- **La eliminación más rápida.** El tiempo y quién cazó a quién: «Marta cazó a Sara 4 minutos después de recibir su carta».
+- **La misión más difícil.** La que salió más veces sin que nadie la consiguiera.
+- **Dato curioso.** El porcentaje de eliminaciones que hubo en la franja de dos horas con más eliminaciones.
+- **Tus cifras.** Tu puesto, tus eliminaciones, cuánto tiempo aguantaste vivo y cuántas misiones jugaste. Toca «misiones jugadas» para ver sus textos, y otro toque las cierra. Si entraste con la partida empezada, el tiempo cuenta desde que entraste.
+
+Si una historia no tiene datos, por ejemplo porque nadie eliminó a nadie, no sale. Si eres el máster y no jugabas, no tienes «Tus cifras».
+
+La última es la tarjeta para compartir, con el nombre de la partida y los tres primeros puestos, cada uno con su alias y sus eliminaciones. «Compartir imagen» abre el menú del móvil para enviar la tarjeta como imagen. La tarjeta nunca lleva objetivos, misiones ni códigos. Si el móvil no puede compartirla, la app pone «No se ha podido compartir. Prueba de nuevo desde el móvil». «Volver a mis partidas» te lleva a Inicio.
+
+<img src="img/wrapped-mas-rapida.png" alt="Historia «La eliminación más rápida»" width="250"> <img src="img/wrapped-cifras.png" alt="«Tus cifras» con el puesto, las eliminaciones, el tiempo vivo y las misiones" width="250"> <img src="img/wrapped-tarjeta.png" alt="Tarjeta para compartir con el top 3 y «Compartir imagen»" width="250">
+
+### 7.7 Qué se borra al cerrar
+
+Al cerrarse la partida se borran sus datos de juego: los objetivos, las misiones de la IA de la partida, los códigos de vida, el feed, las disputas con sus textos, las zonas, los horarios de la partida y los reportes. Los reportes de misiones de la biblioteca se guardan sin autor ni partida, para que el equipo de GhostMark revise esas misiones.
+
+Se conservan el nombre, las fechas y el resultado de la partida, quién jugó y el Wrapped de cada jugador. Tu cuenta no cambia: sigues pudiendo iniciar sesión y tus otras partidas siguen igual.
 
 ## 8. Horarios seguros
 
