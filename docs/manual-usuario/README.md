@@ -114,7 +114,7 @@ Al arrancar, cada jugador recibe una de las que aprobaste; si hay menos aprobada
 La app muestra «¡Partida creada!» con el nombre, el código de invitación, un QR y el enlace de la partida.
 
 - Enséñale el QR a quien quieras invitar, o pulsa «Copiar enlace» y envíaselo. Si el móvil no deja copiarlo, mantén pulsado el enlace para seleccionarlo.
-- Si eres el máster, también puedes [invitar directamente a tus amigos](#132-invitar-a-tus-amigos).
+- Si eres el máster, también puedes [invitar directamente a tus amigos](#152-invitar-a-tus-amigos).
 - «Ir a la partida» muestra su nombre, estado, máster, fechas y número de inscritos.
 
 Quien abre el enlace con GhostMark instalado ve esa misma partida; si tiene que iniciar sesión o aceptar los permisos, la invitación se conserva hasta terminar. La partida aparece también en tu Inicio.
@@ -130,7 +130,7 @@ Quien abre el enlace con GhostMark instalado ve esa misma partida; si tiene que 
 
 Las dos formas llevan a la misma pantalla: el nombre de la partida, su estado, el máster, las fechas y cuántos inscritos tiene. Si el código no existe, la app lo dice. Mirarla no te inscribe.
 
-Si el máster te ha invitado directamente, abre la invitación [desde la pestaña Amigos](#133-aceptar-o-dejar-para-después).
+Si el máster te ha invitado directamente, abre la invitación [desde la pestaña Amigos](#153-aceptar-o-dejar-para-después).
 
 <img src="img/unirse-invitacion.png" alt="Invitación a una partida" width="250">
 
@@ -565,28 +565,28 @@ Si quien envió el reporte o el jugador reportado borran su cuenta, el reporte s
 
 <img src="img/reportes-master.png" alt="Lista de reportes del máster con un reporte «Nuevo»" width="250">
 
-## 13. Amigos e invitaciones directas
+## 15. Amigos e invitaciones directas
 
 Abre «Amigos» en la barra inferior de Inicio o de Perfil. Arriba están las invitaciones que has recibido y debajo está «Tus amigos».
 
-### 13.1 Añadir o quitar un amigo
+### 15.1 Añadir o quitar un amigo
 
-- **Añadir.** En «Tus amigos», pulsa «Añadir», escribe el alias de la persona y pulsa «Añadir amigo». Puedes escribirlo en mayúsculas o minúsculas.
+- **Añadir.** Pulsa «Añadir», arriba junto al título «Amigos», escribe el alias de la persona y pulsa «Añadir amigo». Puedes escribirlo en mayúsculas o minúsculas.
 - **Quitar.** Pulsa el icono para quitar que aparece junto al alias y confirma con «Quitar».
 
 Tu lista sirve para invitar a partidas. La otra persona no tiene que aceptar y añadirla no te añade a su lista.
 
-### 13.2 Invitar a tus amigos
+### 15.2 Invitar a tus amigos
 
 1. Si eres el máster, pulsa «Invitar a amigos» en «Compartir» al crear la partida o desde su sala de espera mientras siga abierta la inscripción.
 2. Marca los alias de las personas a las que quieres invitar y pulsa «Enviar invitaciones».
 3. La invitación aparece en «Amigos» de cada destinatario, con el nombre de la partida, las fechas y los inscritos. Si ya estaba inscrito o tenía una invitación pendiente, no se genera otra. Queda inscrito al aceptar las normas y confirmar que se une.
 
-### 13.3 Aceptar o dejar para después
+### 15.3 Aceptar o dejar para después
 
 - **Unirte.** En «Amigos», pulsa «Unirme» en la invitación y vuelve a pulsar «Unirme» al abrirla. Lee las normas y pulsa «Acepto y me uno». Entras en la sala de espera igual que con el QR y la invitación desaparece de tu bandeja.
-- **Dejarla para después.** Pulsa «Más tarde» en la bandeja. La invitación queda plegada como pendiente y puedes tocarla para abrirla otra vez. Desde el detalle, «Ahora no» vuelve a la bandeja. La invitación sigue disponible mientras la partida admita inscripciones.
+- **Dejarla para después.** Pulsa «Más tarde» en la bandeja. La invitación queda plegada como pendiente y puedes tocarla para desplegarla otra vez. Desde el detalle, «Ahora no» vuelve a la bandeja. La invitación sigue disponible mientras la partida admita inscripciones.
 
-### 13.4 Si alguien borra su cuenta
+### 15.4 Si alguien borra su cuenta
 
-Al [borrar tu cuenta](#15-borrar-la-cuenta), se borra tu lista de amigos, desapareces de las listas que te tenían y se eliminan tus invitaciones recibidas. Las invitaciones que enviaste dejan de identificarte. Cuando la app recibe una invitación sin alias del remitente, muestra «cuenta eliminada». Si eras el máster de una partida en inscripción, se cancela y la invitación deja de salir en la bandeja.
+Al [borrar tu cuenta](#15-borrar-la-cuenta), se borra tu lista de amigos, desapareces de las listas que te tenían y se eliminan tus invitaciones recibidas. Las invitaciones que enviaste dejan de identificarte. Si quien te invitó borra su cuenta, su invitación pone «cuenta eliminada». Si eras el máster de una partida en inscripción, se cancela y la invitación deja de salir en la bandeja.
