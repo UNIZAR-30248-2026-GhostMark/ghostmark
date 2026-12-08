@@ -167,12 +167,12 @@ function gameTab(game) {
 }
 const inPlay = (fields) => ({ id: 'p1', nombre: 'Killer EINA', estado: 'EN_JUEGO', inicioEn: '2026-12-01T09:00:00+01:00', finEn: '2026-12-08T21:00:00+01:00', numInscritos: 4, motivoCancelacion: null, resultado: null, disputasPorArbitrar: 0, ...fields });
 
-test('el contador «Reportes» del máster marca los no vistos y, al tocarlo, abre la lista y vuelve a 0', async () => {
+test('el botón «Ver reportes» del máster abre la lista y deja el contador de no vistos a 0', async () => {
   const GameTabScreen = gameTab(inPlay({ soyMaster: true, soyJugador: false, reportesSinVer: 3 }));
   const navigation = nav();
   await mount(GameTabScreen, { navigation, route: { params: { gameId: 'p1' } } });
   assert.match(texts(), /0 \| Disputas \| 3 \| Reportes/);
-  await act(async () => tree.root.findAllByType('Pressable').find((node) => node.props.accessibilityLabel === 'Ver reportes: 3 sin ver').props.onPress());
+  await act(async () => tree.root.findAllByType('Pressable').find((node) => node.props.accessibilityLabel === 'Ver reportes').props.onPress());
   assert.deepEqual(navigation.calls, [['navigate', 'ReportList', { gameId: 'p1' }]]);
   assert.match(texts(), /0 \| Disputas \| 0 \| Reportes/);
   assert.equal(pressableWith('REPORTAR') === undefined, true, 'el máster que no juega no reporta (R12-74)');

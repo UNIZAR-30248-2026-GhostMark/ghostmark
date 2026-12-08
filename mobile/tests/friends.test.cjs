@@ -7,7 +7,7 @@ const { loadSource } = require('./load-source.cjs');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const native = {
-  ActivityIndicator: 'ActivityIndicator', Image: 'Image', Pressable: 'Pressable',
+  ActivityIndicator: 'ActivityIndicator', Image: 'Image', Keyboard: { addListener: () => ({ remove() {} }) }, KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'android' }, Pressable: 'Pressable',
   ScrollView: 'ScrollView', Text: 'Text', View: 'View',
   StyleSheet: { create: (styles) => styles },
   useWindowDimensions: () => ({ height: 844, width: 390 }),

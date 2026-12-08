@@ -7,7 +7,7 @@ const { loadSource } = require('./load-source.cjs');
 global.IS_REACT_ACT_ENVIRONMENT = true;
 
 const native = {
-  ActivityIndicator: 'ActivityIndicator', Image: 'Image', Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View',
+  ActivityIndicator: 'ActivityIndicator', Image: 'Image', Keyboard: { addListener: () => ({ remove() {} }) }, KeyboardAvoidingView: 'KeyboardAvoidingView', Platform: { OS: 'android' }, Pressable: 'Pressable', ScrollView: 'ScrollView', StyleSheet: { create: (styles) => styles }, Text: 'Text', View: 'View',
 };
 const invitation = {
   id: 'invitacion-1', nombre: 'Killer EINA', aliasInvitante: 'alex', codigoInvitacion: 'ABCDEFGH', inicioEn: '2026-12-10T10:00:00Z', finEn: '2026-12-12T10:00:00Z', numInscritos: 4, creadaEn: '2026-12-01T10:00:00Z',

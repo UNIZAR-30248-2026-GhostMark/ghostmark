@@ -42,6 +42,7 @@
     },
     "android": {
       "package": "com.ghostmark.ghostmark",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/app-icon.png",
         "backgroundColor": "#5E4EB7"

@@ -14,7 +14,7 @@ import { FriendRow } from "./FriendRow";
 import { PrimaryButton } from "./PrimaryButton";
 
 /** Lista de la pestaña Amigos; «AÑADIR» está arriba, junto al título (`b-amigos`), y abre aquí el formulario. */
-export function FriendsList({ formOpen = false, onFormOpenChange }: { formOpen?: boolean; onFormOpenChange?: (open: boolean) => void }) {
+export function FriendsList({ formOpen = false, onFormOpenChange, onInputFocus }: { formOpen?: boolean; onFormOpenChange?: (open: boolean) => void; onInputFocus?: () => void }) {
   const { friends, setFriends, status, reload } = useFriends();
   const [alias, setAlias] = useState("");
   const [toRemove, setToRemove] = useState<string>();
@@ -82,23 +82,6 @@ export function FriendsList({ formOpen = false, onFormOpenChange }: { formOpen?:
           <PrimaryButton onPress={reload}>REINTENTAR</PrimaryButton>
         </View>
       ) : null}
-      {formOpen ? (
-        <View style={styles.section}>
-          <FormTextInput
-            accessibilityLabel="Alias del amigo"
-            autoCapitalize="none"
-            autoCorrect={false}
-            editable={!busy}
-            error={addError}
-            label="Alias del amigo"
-            onChangeText={(value) => { setAlias(value); setAddError(undefined); }}
-            onSubmitEditing={add}
-            returnKeyType="done"
-            value={alias}
-          />
-          <PrimaryButton disabled={busy || status !== "loaded"} onPress={add}>AÑADIR AMIGO</PrimaryButton>
-        </View>
-      ) : null}
       {status === "loaded" && friends.length === 0 ? <Text style={styles.empty}>Todavía no tienes amigos añadidos.</Text> : null}
       {removeError ? <Text accessibilityLiveRegion="polite" style={styles.error}>{removeError}</Text> : null}
       {status === "loaded" ? friends.map((friend) => (
@@ -114,6 +97,26 @@ export function FriendsList({ formOpen = false, onFormOpenChange }: { formOpen?:
           </Pressable>
         </FriendRow>
       )) : null}
+      {/* El formulario va al final para que, al abrir el teclado, scrollToEnd lo deje
+          inmediatamente encima de él incluso si ya hay muchos amigos. */}
+      {formOpen ? (
+        <View style={styles.section}>
+          <FormTextInput
+            accessibilityLabel="Alias del amigo"
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!busy}
+            error={addError}
+            label="Alias del amigo"
+            onChangeText={(value) => { setAlias(value); setAddError(undefined); }}
+            onFocus={onInputFocus}
+            onSubmitEditing={add}
+            returnKeyType="done"
+            value={alias}
+          />
+          <PrimaryButton disabled={busy || status !== "loaded"} onPress={add}>AÑADIR AMIGO</PrimaryButton>
+        </View>
+      ) : null}
       {toRemove ? (
         <ConfirmDialog
           confirmDisabled={busy}
