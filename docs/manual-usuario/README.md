@@ -452,3 +452,37 @@ Por cada jugador que vuelve sale una entrada verde, «Eliminación de Marta anul
 Quien vuelve a jugar ve otra vez su carta normal. Si más tarde lo eliminan de nuevo, «Te han cazado» vuelve a salir.
 
 <img src="img/anulacion-feed.png" alt="Feed con «Eliminación de Marta anulada · vuelve al juego»" width="250">
+
+## 13. Abandonar y expulsar
+
+Mientras la partida está en juego puedes irte cuando quieras, sin dar explicaciones, y el máster puede expulsar a un jugador. En los dos casos tu cazador hereda tu objetivo y tu misión, como si te hubiera eliminado, pero no suma ninguna eliminación. Ninguna de las dos cosas se puede deshacer.
+
+### 13.1 Abandonar
+
+En la pestaña Partida, pulsa «Abandonar». La app pregunta «¿Abandonar la partida?» y explica que tu cazador heredará tu objetivo y que no cuenta como una eliminación. Pulsa «Abandonar» otra vez para confirmar o «Cancelar» para seguir jugando.
+
+Puedes abandonar estés vivo o eliminado. El máster que juega también puede abandonar: deja de jugar, pero sigue siendo el máster y sigue entrando en la pestaña Partida.
+
+Al confirmar vuelves a Inicio. La partida pasa a «Tus otras partidas», detrás de las que sigues jugando, con «Has abandonado» y, al tocarla, se abre una pantalla que te recuerda que ya no juegas: no tienes carta, ni código, ni feed, ni disputas. Cuando la partida se cierre, desde ahí verás el resultado como los demás.
+
+Si eres el único vivo no puedes abandonar: la app te avisa de que la partida se cierra sola en unos minutos (apartado 7.1).
+
+<img src="img/abandonar-confirmar.png" alt="«¿Abandonar la partida?» con «Cancelar» y «Abandonar»" width="250"> <img src="img/abandonar-inicio.png" alt="Inicio con la partida en «Has abandonado»" width="250"> <img src="img/abandonar-pantalla.png" alt="Pantalla «Has abandonado»" width="250">
+
+### 13.2 Expulsar (máster)
+
+En la pestaña Partida, el máster tiene el botón «Expulsar» junto a cada jugador vivo o eliminado, nunca junto a sí mismo. Al pulsarlo sale «¿Expulsar a Pablo?» con «No se puede deshacer»; pulsa «Expulsar» para confirmar. No hay que dar ningún motivo. Al único vivo no se le puede expulsar: la partida se cierra sola en unos minutos.
+
+El expulsado ve la partida en Inicio con «Te han expulsado» y, al tocarla, la misma pantalla que quien abandona.
+
+<img src="img/expulsar-confirmar.png" alt="«¿Expulsar a Pablo?» con «Cancelar» y «Expulsar»" width="250"> <img src="img/expulsar-lista.png" alt="Lista de jugadores con «Abandonó» y «Expulsado»" width="250">
+
+### 13.3 Qué cambia en la partida
+
+- **Herencia:** si quien se va estaba vivo, su cazador hereda su objetivo y su misión, y vuelve a tener 3 intentos. No suma eliminación.
+- **Lista de jugadores:** quien se va sale como «Abandonó» o «Expulsado», debajo de los vivos, y todos lo ven.
+- **Sus eliminaciones** siguen contando en el feed, pero ya no puede ganar.
+- **Sus disputas abiertas:** si era la víctima de una disputa por su eliminación, la pierde y la eliminación queda firme; si era el cazador, la gana la víctima y su eliminación se anula (apartado 12). Una disputa por negativa en la que estaba se cierra sin decidir. Si le tocaba arbitrar alguna, se sortea otro árbitro.
+- **Feed:** sale «Lucía abandonó» o «Dani fue expulsado», con la hora y sin motivo. Si alguien sale de la partida porque ha borrado su cuenta, aparece como «Cuenta eliminada abandonó».
+
+<img src="img/salida-feed.png" alt="Feed con «… abandonó» y «… fue expulsado»" width="250">
