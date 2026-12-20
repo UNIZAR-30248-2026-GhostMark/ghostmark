@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 220" width="100%" role="img" aria-label="Burndown del sprint 4 en horas" style="font-family:Lato,DejaVu Sans,sans-serif">
+<line x1="40" x2="388" y1="190.0" y2="190.0" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="193.0" font-size="8" fill="#7d6d99" text-anchor="end">0</text>
+<line x1="40" x2="388" y1="155.2" y2="155.2" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="158.2" font-size="8" fill="#7d6d99" text-anchor="end">20</text>
+<line x1="40" x2="388" y1="120.4" y2="120.4" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="123.4" font-size="8" fill="#7d6d99" text-anchor="end">40</text>
+<line x1="40" x2="388" y1="85.6" y2="85.6" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="88.6" font-size="8" fill="#7d6d99" text-anchor="end">60</text>
+<line x1="40" x2="388" y1="50.8" y2="50.8" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="53.8" font-size="8" fill="#7d6d99" text-anchor="end">80</text>
+<line x1="40" x2="388" y1="16.0" y2="16.0" stroke="#E6DCF2" stroke-width="1"/>
+<text x="34" y="19.0" font-size="8" fill="#7d6d99" text-anchor="end">100</text>
+<text x="40.0" y="208" font-size="8" fill="#7d6d99" text-anchor="middle">26 nov</text>
+<text x="139.4" y="208" font-size="8" fill="#7d6d99" text-anchor="middle">30 nov</text>
+<text x="214.0" y="208" font-size="8" fill="#7d6d99" text-anchor="middle">3 dic</text>
+<text x="338.3" y="208" font-size="8" fill="#7d6d99" text-anchor="middle">8 dic</text>
+<text x="388.0" y="208" font-size="8" fill="#7d6d99" text-anchor="middle">10 dic</text>
+<text x="34" y="11" font-size="8" fill="#7d6d99" text-anchor="end">h</text>
+<line x1="114.6" x2="114.6" y1="28.0" y2="190.0" stroke="#4F7A12" stroke-width="1" stroke-dasharray="2 2"/>
+<text x="111.6" y="26.0" font-size="7.5" fill="#4F7A12" text-anchor="end" paint-order="stroke" stroke="#fff" stroke-width="3">+1 issue</text>
+<line x1="338.3" x2="338.3" y1="39.0" y2="190.0" stroke="#4F7A12" stroke-width="1" stroke-dasharray="2 2"/>
+<text x="335.3" y="37.0" font-size="7.5" fill="#4F7A12" text-anchor="end" paint-order="stroke" stroke="#fff" stroke-width="3">+5 issues</text>
+<polyline points="89.7,43.0 114.6,42.1 139.4,42.1 164.3,42.1 189.1,42.1 214.0,42.1 238.9,42.1 263.7,42.1 313.4,42.1 338.3,40.4 388.0,40.4" fill="none" stroke="#9A91A8" stroke-dasharray="4 3" stroke-width="1.5"/>
+<text x="395.0" y="43.4" font-size="8.5" fill="#7d6d99">Alcance</text>
+<polyline points="139.4,43.0 338.3,190.0" fill="none" stroke="#9A91A8" stroke-dasharray="4 3" stroke-width="1.5"/>
+<text x="345.3" y="193.0" font-size="8.5" fill="#7d6d99">Ideal</text>
+<polyline points="89.7,43.0 114.6,42.1 139.4,42.1 164.3,50.8 189.1,62.1 214.0,96.9 238.9,134.3 263.7,163.0 313.4,182.2 338.3,190.0 388.0,190.0" fill="none" stroke="#6B2FA8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="89.7" cy="43.0" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="114.6" cy="42.1" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="139.4" cy="42.1" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="164.3" cy="50.8" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="189.1" cy="62.1" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="214.0" cy="96.9" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="238.9" cy="134.3" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="263.7" cy="163.0" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="313.4" cy="182.2" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="338.3" cy="190.0" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<circle cx="388.0" cy="190.0" r="3" fill="#6B2FA8" stroke="#fff" stroke-width="1.5"/>
+<text x="395.0" y="203.0" font-size="8.5" fill="#1A0B2E" font-weight="700">Restantes</text>
+</svg>
